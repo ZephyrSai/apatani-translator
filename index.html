@@ -44,6 +44,7 @@
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="dictionary">Dictionary <span class="badge" id="dict-count-badge"></span></button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="grammar">Phrasebook &amp; grammar</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="storage">Saved <span class="badge" id="saved-count-badge">0</span></button>
+      <button type="button" class="nav-tab nav-train" role="tab" aria-selected="false" data-tab="train">Help train</button>
       <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="settings">Settings &amp; sources</button>
     </nav>
   </header>
@@ -105,7 +106,7 @@
           </div>
           <div id="ai-panel" class="ai-panel" hidden></div>
           <div id="gloss-panel" class="gloss-panel" hidden>
-            <div class="gloss-header"><span>Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar">grammar</i><i class="src-inferred">built by rule</i><i class="src-unknown">not found</i></span></div>
+            <div class="gloss-header"><span>Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar">grammar</i><i class="src-inferred">built by rule</i><i class="src-approx">≈ nearest word</i><i class="src-unknown">not found</i></span></div>
             <div id="gloss-chips" class="gloss-chips"></div>
             <ul id="notes" class="notes"></ul>
             <details class="correct-box">
@@ -119,6 +120,10 @@
             </details>
           </div>
         </div>
+      </div>
+      <div class="card train-callout">
+        <div><b>Do you speak Apatani?</b> Help this translator get better: translate a few sentences and record some words. It takes about ten minutes.</div>
+        <button type="button" class="primary-btn" data-show-tab="train">Help train →</button>
       </div>
     </section>
 
@@ -195,6 +200,10 @@
     </section>
 
     <!-- SETTINGS & SOURCES -->
+    <section id="tab-train" class="tab-panel" role="tabpanel" hidden>
+      <div id="train-root"></div>
+    </section>
+
     <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
       <div class="storage-grid">
         <div class="card">
@@ -242,6 +251,7 @@
   <script src="js/vendor/compromise.min.js"></script>
   <script src="js/data/lexicon.js"></script>
   <script src="js/data/dal.js"></script>
+  <script src="js/data/approx.js"></script>
   <script src="js/data/grammar.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/orthography.js"></script>
@@ -258,5 +268,10 @@
   <script src="js/speech/browser_speech.js"></script>
   <script src="js/speech/apatani_stt.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/train/prompts.js"></script>
+  <script src="js/train/words.js"></script>
+  <script src="js/train/config.js"></script>
+  <script src="js/train/zip.js"></script>
+  <script src="js/train/train.js"></script>
 </body>
 </html>

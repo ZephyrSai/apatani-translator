@@ -15,6 +15,8 @@ const en2ap = [
   ["How old are you?", "No nwtañpà axáado?"],
   ["I go to the field every day.", "Qo alo kamyañ ají ho indu."],
   ["Do you speak Apatani?", "No Apatani mi ludu ha?"],
+  ["There is no water in the pot.", "Pwcañ ho yasi zima."],
+  ["I bought an automobile.", "Qo gari rwwto."],
 ];
 
 const ap2en = [
@@ -39,6 +41,11 @@ const ap2en = [
   ["Qo alo kamyañ ají ho indu.", "I go to the farm every day."],
 ];
 
+// Nearest-word matching: [input, word it should be read as]. Unrelated words must stay in brackets.
+const approxEn = [["I bought an automobile.", "automobile", "car"], ["The old man tells a tale.", "tale", "narration"]];
+const approxAp = [["Ajii yasu tandu.", "yasu", "yasi"]];
+const bracketed = [["en", "I saw a giraffe.", "⟨giraffe⟩"], ["ap", "Qo xyzwq dwdu.", "⟨xyzwq⟩"]];
+
 let fail = 0, pass = 0;
 const check = (dir, src, want, got) => {
   if (want == null || got === want) { pass++; return; }
@@ -47,6 +54,21 @@ const check = (dir, src, want, got) => {
 };
 for (const [s, want] of en2ap) check("en→ap", s, want, EN.translate(s).text);
 for (const [s, want] of ap2en) check("ap→en", s, want, AP.translate(s, { noMemory: true }).text);
+
+for (const [s, from, to] of approxEn) {
+  const a = EN.translate(s).approx || [];
+  const hit = a.find((x) => x.en === from);
+  if (hit && hit.via === to) pass++; else { fail++; console.log(`FAIL approx en  ${s}  want ${from} ≈ ${to}, got ${JSON.stringify(a)}`); }
+}
+for (const [s, from, to] of approxAp) {
+  const a = AP.translate(s, { noMemory: true }).approx || [];
+  const hit = a.find((x) => x.ap === from);
+  if (hit && hit.via === to) pass++; else { fail++; console.log(`FAIL approx ap  ${s}  want ${from} ≈ ${to}, got ${JSON.stringify(a)}`); }
+}
+for (const [dir, s, want] of bracketed) {
+  const got = (dir === "en" ? EN.translate(s) : AP.translate(s, { noMemory: true })).text;
+  if (got.includes(want)) pass++; else { fail++; console.log(`FAIL bracket ${dir}  ${s}  want ${want} in: ${got}`); }
+}
 
 // Round trip: every English→Apatani output should come back with no unanalysed Apatani words.
 for (const [s] of en2ap) {

@@ -30,7 +30,7 @@
   const otherLang = () => LANGS.get(prefs.otherLang) || LANGS.get("en");
   const srcIsAp = () => !prefs.toApatani;
   const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
-  const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
+  const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", approx: "nearest word (≈)", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
 
   // ---------- header, theme, orthography ----------
   function applyTheme() { document.documentElement.setAttribute("data-theme", prefs.theme); }
@@ -52,6 +52,10 @@
     if (t.dataset.tab === "settings") renderSettings();
   }));
   function showTab(name) { document.querySelector(`.nav-tab[data-tab="${name}"]`).click(); }
+  document.querySelectorAll("[data-show-tab]").forEach((b) => b.addEventListener("click", () => { showTab(b.dataset.showTab); window.scrollTo({ top: 0, behavior: "smooth" }); }));
+  // a shareable link straight to the training section: …/#train
+  if (/^#train/.test(location.hash)) setTimeout(() => showTab("train"), 0);
+  window.addEventListener("hashchange", () => { if (/^#train/.test(location.hash)) showTab("train"); });
   document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => {
     showTab(b.dataset.goto);
     const s = document.getElementById("sources"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -182,6 +186,11 @@
     }).join("");
   }
 
+  function approxNote(rule) {
+    const n = (rule && rule.approx || []).length;
+    return n ? ` · ${n} by nearest word (≈)` : "";
+  }
+
   function renderOutput(r) {
     const lang = LANGS.get(r.lang);
     let html = "";
@@ -189,13 +198,13 @@
       html += `<div class="out-main">${apSentenceHTML(r.ap)}</div>`;
       if (prefs.orthography === "both" && everyday(r.ap) !== r.ap) html += `<div class="out-alt">${esc(everyday(r.ap))}</div>`;
       if (r.lang !== "en" && r.english) html += `<div class="out-pivot"><span>Via English</span> ${esc(r.english)}</div>`;
-      if (r.rule && !r.ai) html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of words found in the dictionaries</div>`;
+      if (r.rule && !r.ai) html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of words found in the dictionaries${approxNote(r.rule)}</div>`;
     } else {
       html += `<div class="out-main"${lang && lang.dir === "rtl" && !r.outIsEnglish ? ' dir="rtl"' : ""}>${esc(r.out)}</div>`;
       if (r.lang !== "en") html += `<div class="out-pivot"><span>English</span> ${esc(r.english)}</div>`;
       const gl = (r.rule.sentences || []).map((s) => s.gloss).filter(Boolean).join("  ·  ");
       if (gl) html += `<div class="out-gloss"><span>Literally</span> ${esc(gl)}</div>`;
-      html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of Apatani words recognised</div>`;
+      html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of Apatani words recognised${approxNote(r.rule)}</div>`;
     }
     $("output-area").innerHTML = html;
     const badge = $("engine-badge");
@@ -229,11 +238,11 @@
     const panel = $("gloss-panel");
     panel.hidden = !words.length;
     $("gloss-chips").innerHTML = words.map((w, i) => {
-      const src = w.inferred ? "inferred" : (w.src || "unknown");
-      const title = [SRC_LABEL[src] || src, w.note].filter(Boolean).join(" — ");
+      const src = w.approx ? "approx" : w.inferred ? "inferred" : (w.src || "unknown");
+      const title = [SRC_LABEL[src] || src, w.approx && w.src ? "from " + (SRC_LABEL[w.src] || w.src) : "", w.note].filter(Boolean).join(" — ");
       const au = w.au || (window.ApataniVoice && window.ApataniVoice.clipFor(w.ap));
       return `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
-        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}</span></button>`;
+        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}</span></button>`;
     }).join("");
     const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])];
     $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
@@ -574,6 +583,8 @@
       <p><b>Tanw Aguñ</b> — the ALDC Apatani dictionary by Tage Kanno, Hage Yaapa and others (language.apatani.org), ${st.ta.toLocaleString()} entries and 3,686 native-speaker recordings. Licence: CC BY 4.0.</p>
       <p><b>Dictionary of the Apatani Language</b> — Apatani Language Project, compiled by Pascal Bouchery with Apatani contributors (2009), ${st.dal.toLocaleString()} entries and ${((window.APATANI_DAL && window.APATANI_DAL.examples) || []).length.toLocaleString()} example sentences. Its notice allows private and educational, non-commercial use; this site is non-commercial.</p>
       <p><b>Grammar</b> — Mark W. Post &amp; Tage Kanno (2013), “Apatani phonology and lexicon, with a special focus on tone”, <i>Himalayan Linguistics</i> 12(1); the DAL grammar notes; Tanw Aguñ.</p>
+      <p><b>Nearest words</b> — WordNet 3.0, Princeton University (2006), for the synonyms and broader words marked ≈. WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</p>
+      <p><b>Help train</b> — translations and recordings sent by speakers belong to them, and are used only as they agreed: for this free tool and for non-commercial educational and research use.</p>
       <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
       <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
     $("lex-stats").textContent = `${(st.ta + st.dal).toLocaleString()} dictionary entries`;

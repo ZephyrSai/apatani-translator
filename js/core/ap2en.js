@@ -279,6 +279,72 @@
   }
 
   /** Analyse one Apatani sentence into tagged items. */
+  // ------------------------------------------------------------------ nearest spelling
+  // A word neither dictionary knows is matched to the closest dictionary spelling, either as a
+  // whole word or as a root followed by known suffixes (one letter off, two for long words).
+  // With nothing that close the word is left as it is, in ⟨brackets⟩.
+  let AP_KEYS = null;
+  function lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let rowMin = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < rowMin) rowMin = cur[j];
+      }
+      if (rowMin > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function nearestKey(k, max) {
+    AP_KEYS = AP_KEYS || L.apKeys().filter((x) => x.length >= 2 && !/\s/.test(x));
+    let bd = max + 1, ties = [];
+    for (const c of AP_KEYS) {
+      if (c === k || Math.abs(c.length - k.length) > bd) continue;
+      const d = lev(k, c, bd);
+      if (d < bd) { bd = d; ties = [c]; } else if (d === bd) ties.push(c);
+    }
+    if (!ties.length || bd > max) return null;
+    // equally close: same first letter, same length (a changed letter rather than a lost one),
+    // then the more common, recorded, Tanw Aguñ word
+    const score = (c) => {
+      const es = L.ap(c);
+      const f = Math.max(0, ...es.map((e) => e.f || 0));
+      return (c[0] === k[0] ? 4 : 0) + (c.length === k.length ? 2 : 0) + (es.some((e) => e.src === "TA") ? 1 : 0) + (es.some((e) => e.au) ? 0.5 : 0) + Math.log2(1 + f) * 0.3;
+    };
+    ties.sort((a, b) => score(b) - score(a));
+    return { key: ties[0], d: bd };
+  }
+  const nearMemo = new Map();
+  function nearestAnalysis(word) {
+    const k = K(word);
+    if (nearMemo.has(k)) return nearMemo.get(k);
+    let found = null;
+    const tryCand = (cand, d, split) => {
+      if (found && d >= found.d) return;
+      const an = analyzeWord(cand).filter((a) => a.kind === "lex");
+      if (an.length) found = { an, d, cand, split };
+    };
+    // everyday spelling writes long i as "ii", which the ALDC reading takes as w (ɨ)
+    const raw = String(word).toLowerCase();
+    if (/ii/.test(raw)) tryCand(raw.replace(/ii/g, "i"), 0.5, false);
+    if (found || k.length < 4) { nearMemo.set(k, found); return found; }
+    const whole = nearestKey(k, k.length >= 7 ? 2 : 1);
+    if (whole) tryCand(whole.key, whole.d, false);
+    for (const s of SUF) {
+      if (!k.endsWith(s.k) || k.length - s.k.length < 3) continue;
+      const r = k.slice(0, -s.k.length);
+      if (L.hasAp(r)) continue; // root already known: the suffix was the problem, not the root
+      const n = nearestKey(r, r.length >= 6 ? 2 : 1);
+      if (n) tryCand(n.key + s.k, n.d, true);
+    }
+    nearMemo.set(k, found);
+    return found;
+  }
+
   function analyzeSentence(s) {
     const raw = tokenizeAp(s);
     const items = [];
@@ -313,6 +379,8 @@
       const final = nk === "end" || nk === "punct" || nk === "part" || (nk === "conj" && K(raw[i + 1]) === K("koda"));
       let an = analyzeWord(w);
       if (!an.length && /^[A-Z]/.test(w)) { items.push({ kind: "name", word: bare }); continue; }
+      let near = null;
+      if (!an.length && (near = nearestAnalysis(bare))) an = near.an.map((a) => Object.assign({}, a, { word: bare, approx: { from: bare, to: near.cand } }));
       if (!an.length) { items.push({ kind: "unknown", word: bare }); continue; }
       an = rescore(an, final, nk);
       const top = an[0];
@@ -465,6 +533,8 @@
         flush(); out.push({ kind: "verb", it: Object.assign({}, it, { kind: "lex", entry: { a: it.fw.form, e: it.fw.anim ? "stay; live; sit" : "be (there); lie", p: "v", src: "grammar" } }) }); continue;
       }
       if (it.kind === "exist" || it.kind === "cop") { flush(); out.push({ kind: it.kind, it }); continue; }
+      // an unrecognised word keeps its place in the sentence as a noun phrase, shown as it is
+      if (it.kind === "unknown") { if (np && np.words.length) flush(); newNP(); np.words.push("⟨" + it.word + "⟩"); np.proper = true; np.items.push(it); continue; }
       flush();
       out.push(it);
     }
@@ -855,7 +925,7 @@
   // ------------------------------------------------------------------ public API
   function translate(text, opts) {
     opts = opts || {};
-    const result = { input: text, direction: "ap-en", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [] };
+    const result = { input: text, direction: "ap-en", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [], approx: [] };
     if (!text || !text.trim()) return result;
     splitSentences(text).forEach((s) => {
       const mem = opts.noMemory ? null : reverseMemory().get(K(s.replace(/[.,!?;:]/g, " ").replace(/\s+/g, " ").trim()));
@@ -863,7 +933,8 @@
       const words = items.filter((i) => i.kind !== "punct").map((i) => ({
         ap: i.word, en: glossItem(i), src: wordSource(i), role: i.kind,
         note: i.kind === "lex" ? (i.entry.e + (i.sufs && i.sufs.length ? " · root " + i.entry.a + " + " + i.sufs.map((x) => "-" + x.f + " (" + x.g + ")").join(" ") : "")) : (i.fw ? i.fw.en : ""),
-        au: i.entry && !(i.sufs || []).length ? i.entry.au : null,
+        au: i.entry && !(i.sufs || []).length && !i.approx ? i.entry.au : null,
+        approx: i.approx ? { via: i.entry ? i.entry.a + ((i.sufs || []).length ? "-" + i.sufs.map((x) => x.f).join("-") : "") : i.approx.to } : null,
         alts: (i.alts || []).filter((a) => a.entry).slice(0, 3).map((a) => glossItem(a))
       }));
       let en;
@@ -879,7 +950,10 @@
     const unk = content.filter((w) => w.src === "unknown");
     result.unknown = unk.map((w) => w.ap);
     result.coverage = content.length ? 1 - unk.length / content.length : 1;
-    if (unk.length) result.notes.push("Not recognised: " + [...new Set(result.unknown)].join(", ") + ".");
+    const apx = content.filter((w) => w.approx);
+    result.approx = apx.map((w) => ({ ap: w.ap, via: w.approx.via, en: w.en }));
+    if (apx.length) result.notes.push("Not in the dictionaries, read as the nearest spelling (marked ≈): " + [...new Set(apx.map((w) => `${w.ap} → ${w.approx.via}`))].join(", ") + ". Check these with a speaker.");
+    if (unk.length) result.notes.push("Not recognised: " + [...new Set(result.unknown)].join(", ") + ". Shown as they are, in ⟨brackets⟩.");
     return result;
   }
 

@@ -237,6 +237,8 @@
 
   root.ApataniLex = {
     entries, dalCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, suggestEn, PREFER,
-    stats: () => ({ ta: TA.length, dal: dalCount, englishKeys: EN.size })
+    stats: () => ({ ta: TA.length, dal: dalCount, englishKeys: EN.size }),
+    enKeys: () => Array.from(EN.keys()),
+    apKeys: () => Array.from(AP_LOOSE.keys())
   };
 })(typeof window !== "undefined" ? window : globalThis);

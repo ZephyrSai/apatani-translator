@@ -99,6 +99,16 @@
           });
         });
       });
+      // compromise reads a bare noun after "give/show/send… me" as a verb ("gave me medicine");
+      // if the dictionaries know it as a noun, treat it as the object
+      for (let i = 2; i < toks.length; i++) {
+        const t = toks[i], o = toks[i - 1], v = toks[i - 2];
+        if (t.tags.has("Verb") && !t.tags.has("PastTense") && !t.tags.has("Gerund") && /^(me|him|her|us|them|you|it)$/.test(o.n) &&
+            /^(give|gave|given|gives|giving|show|showed|shown|send|sent|bring|brought|buy|bought|make|made|tell|told|teach|taught|offer|offered|pass|passed|lend|lent|cook|cooked|get|got|find|found|pay|paid|sell|sold|hand|handed)$/.test(v.n)) {
+          const b = root.ApataniLex && root.ApataniLex.best(t.n, "n");
+          if (b && b.entry.p === "n") { t.tags = new Set(["Noun", "Singular"]); t.lemma = t.n; }
+        }
+      }
       return { text: s.text, toks, q: /\?\s*$/.test(s.text), excl: /!\s*$/.test(s.text) };
     });
   }
@@ -577,7 +587,7 @@
 
   function W(ap, en, src, role, note, extra) { return Object.assign({ ap, en, src, role: role || "", note: note || "" }, extra || {}); }
 
-  function lexNoun(head) {
+  function lexNoun0(head) {
     const tok = head.tok, lemma = head.lemma;
     if (!tok) return null;
     if ((tok.cap && tok._mid) || has(tok, "Person") || has(tok, "Place") || has(tok, "Organization") || (has(tok, "ProperNoun") && !L.best(lemma, "n"))) {
@@ -596,7 +606,7 @@
     return null;
   }
 
-  function lexVerb(lemma, particle) {
+  function lexVerb0(lemma, particle) {
     if (particle) {
       const b = L.best(lemma + " " + particle.n, "v");
       if (b && b.exact) return W(b.a, lemma + " " + particle.n, b.src, "verb", b.sense, { au: b.entry.au });
@@ -615,7 +625,7 @@
     return null;
   }
 
-  function lexAdj(tok) {
+  function lexAdj0(tok) {
     let lemma = (tok.lemma || tok.n).toLowerCase();
     let comparative = has(tok, "Comparative") || /^(better|worse|more|less)$/.test(tok.n), superlative = has(tok, "Superlative") || /^(best|worst|most|least)$/.test(tok.n);
     if ((comparative || superlative) && lemma === tok.n) lemma = adjBase(tok.n) || lemma;
@@ -641,13 +651,45 @@
     return null;
   }
 
-  function lexAdv(tok) {
+  function lexAdv0(tok) {
     const lemma = tok.n;
     const special = { very: FW.very.form, again: FW.again.form, only: FW.only.form, also: FW.also.form, quickly: "aga", fast: "aga", soon: "aga" };
     if (special[lemma]) return W(special[lemma], lemma, "grammar", "adv");
     const b = L.best(lemma, "adv") || L.best(lemma.replace(/ly$/, ""), "adv") || L.best(lemma.replace(/ly$/, ""), "adj");
     if (b) return W(b.a, lemma, b.src, "adv", b.sense, { au: b.entry.au });
     return null;
+  }
+
+  // ------------------------------------------------------------------ nearest word
+  // When neither dictionary has an English word, try its nearest WordNet neighbours that the
+  // dictionaries do have (js/data/approx.js): same meaning first, then a broader word.
+  // With no relevant neighbour the English word is kept, in ⟨brackets⟩.
+  function approx(lemma, pos, lookup) {
+    const A = root.APATANI_APPROX;
+    const key = String(lemma || "").toLowerCase();
+    const m = A && A[pos] && A[pos][key];
+    if (!m) return null;
+    for (const part of m.split(",")) {
+      const i = part.lastIndexOf(":");
+      const via = part.slice(0, i), rel = part.slice(i + 1);
+      const w = lookup(via);
+      if (!w || w.src === "unknown" || w.src === "loan" || w.src === "name") continue;
+      const how = rel === "s" ? "same meaning" : "broader meaning";
+      return Object.assign(w, { en: key, approx: { via, rel }, note: `≈ No entry for “${key}”. Nearest word in the dictionaries: “${via}” (${how}). ` + (w.note || "") });
+    }
+    return null;
+  }
+  function lexNoun(head) {
+    return lexNoun0(head) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
+  }
+  function lexVerb(lemma, particle) {
+    return lexVerb0(lemma, particle) || approx(lemma, "v", (via) => lexVerb0(via));
+  }
+  function lexAdj(tok) {
+    return lexAdj0(tok) || approx(tok.lemma || tok.n, "a", (via) => lexAdj0(Object.assign({}, tok, { lemma: via, n: via })));
+  }
+  function lexAdv(tok) {
+    return lexAdv0(tok) || approx(tok.n, "r", (via) => lexAdv0(Object.assign({}, tok, { n: via })));
   }
 
   function unknown(word, role) {
@@ -955,7 +997,7 @@
       if (cl.wh === "who" && cl.whRole === "subj") out.push(W(FW.who.form, "who", "grammar", "wh"));
       else if ((cl.wh === "whatN" || cl.wh === "whichN" || cl.wh === "howmany" || cl.wh === "whoseN") && cl.whRole === "subj") out.push(...genNP(cl.whNP, "nom", ctx));
       else if (cl.wh === "what" && cl.whRole === "subj") out.push(W(FW.what.form, "what", "grammar", "wh"));
-      else if (cl.subj && type !== "imp" && !(v.have && !cl.there)) {
+      else if (cl.subj && type !== "imp" && !(v.have && !cl.there) && !cl.there) { // existentials put the thing after the place (genStative)
         const topic = (v.copula && !cl.subj.pron && cl.subj.rel) || (v.copula && cl.predNP && !cl.subj.pron && (cl.subj.poss || cl.subj.of));
         out.push(...genNP(cl.subj, "nom", ctx));
         if (topic) out.push(W(G.postpositions.top.form, "(topic)", "grammar", "topic"));
@@ -1275,7 +1317,7 @@
   }
 
   function translate(text) {
-    const result = { input: text, direction: "en-ap", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [] };
+    const result = { input: text, direction: "en-ap", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [], approx: [] };
     if (!text || !text.trim()) return result;
     if (!root.nlp) { result.notes.push("English parser (compromise.js) not loaded."); return result; }
     const sents = tokenize(text.trim());
@@ -1290,6 +1332,9 @@
     const unk = content.filter((w) => w.src === "unknown");
     result.unknown = unk.map((w) => w.en);
     result.coverage = content.length ? 1 - unk.length / content.length : 1;
+    const apx = content.filter((w) => w.approx);
+    result.approx = apx.map((w) => ({ en: w.en, via: w.approx.via, rel: w.approx.rel, ap: w.ap }));
+    if (apx.length) result.notes.push("Approximated with the nearest dictionary word (marked ≈): " + [...new Set(apx.map((w) => `${w.en} → ${w.approx.via}`))].join(", ") + ".");
     const loans = content.filter((w) => w.src === "loan").map((w) => w.en);
     if (loans.length) result.notes.push("Kept as English loanwords: " + [...new Set(loans)].join(", ") + ".");
     if (unk.length) result.notes.push("Not found in the dictionaries: " + [...new Set(result.unknown)].join(", ") + ". Shown in ⟨brackets⟩.");
