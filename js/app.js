@@ -1,0 +1,585 @@
+// Tanw Aguñ Studio — user interface.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const S = window.ApataniStorage, L = window.ApataniLex, O = window.ApataniOrthography;
+  const LANGS = window.ApataniLangs, G = window.APATANI_GRAMMAR || {};
+  let prefs = S.getPrefs();
+  let last = null;      // the translation on screen
+  let busy = false;
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let toastTimer = 0;
+  function toast(msg, ms) {
+    const t = $("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms || 3200);
+  }
+  const everyday = (ap) => (O && O.aldcToEveryday ? O.aldcToEveryday(ap) : ap);
+  /** One Apatani string in the spelling the person chose. */
+  function apSpell(ap) { return prefs.orthography === "everyday" ? everyday(ap) : ap; }
+  /** Apatani as HTML: main spelling, plus the other spelling underneath when "Both". */
+  function apHTML(ap, cls) {
+    const main = `<span class="${cls || "ap"}">${esc(apSpell(ap))}</span>`;
+    if (prefs.orthography !== "both") return main;
+    const ev = everyday(ap);
+    return main + (ev && ev !== ap ? `<span class="ap-alt">${esc(ev)}</span>` : "");
+  }
+  const otherLang = () => LANGS.get(prefs.otherLang) || LANGS.get("en");
+  const srcIsAp = () => !prefs.toApatani;
+  const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
+  const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
+
+  // ---------- header, theme, orthography ----------
+  function applyTheme() { document.documentElement.setAttribute("data-theme", prefs.theme); }
+  $("theme-toggle").addEventListener("click", () => { prefs = S.savePrefs({ theme: prefs.theme === "dark" ? "light" : "dark" }); applyTheme(); });
+  document.querySelectorAll(".seg-btn[data-ortho]").forEach((b) => b.addEventListener("click", () => {
+    prefs = S.savePrefs({ orthography: b.dataset.ortho });
+    syncOrthoButtons();
+    if (last) renderOutput(last);
+    renderPhrasebook(); renderDictionary(true); renderSaved();
+  }));
+  function syncOrthoButtons() { document.querySelectorAll(".seg-btn[data-ortho]").forEach((b) => b.classList.toggle("active", b.dataset.ortho === prefs.orthography)); }
+
+  // ---------- tabs ----------
+  document.querySelectorAll(".nav-tab").forEach((t) => t.addEventListener("click", () => {
+    document.querySelectorAll(".nav-tab").forEach((x) => { x.classList.toggle("active", x === t); x.setAttribute("aria-selected", x === t); });
+    document.querySelectorAll(".tab-panel").forEach((p) => { const on = p.id === "tab-" + t.dataset.tab; p.hidden = !on; p.classList.toggle("active", on); });
+    if (t.dataset.tab === "dictionary") renderDictionary(true);
+    if (t.dataset.tab === "storage") renderSaved();
+    if (t.dataset.tab === "settings") renderSettings();
+  }));
+  function showTab(name) { document.querySelector(`.nav-tab[data-tab="${name}"]`).click(); }
+  document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => {
+    showTab(b.dataset.goto);
+    const s = document.getElementById("sources"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+
+  // ---------- language bar ----------
+  function langSelect() {
+    const groups = LANGS.groups().map((g) => `<optgroup label="${esc(g)}">` + LANGS.list.filter((l) => l.group === g)
+      .map((l) => `<option value="${l.code}"${l.code === prefs.otherLang ? " selected" : ""}>${esc(l.name)}${l.native !== l.name ? " · " + esc(l.native) : ""}</option>`).join("") + "</optgroup>").join("");
+    return `<select id="lang-select" aria-label="Language">${groups}</select>`;
+  }
+  const apPill = `<span class="lang-fixed">Apatani <small>Tanw Aguñ</small></span>`;
+
+  const EXAMPLES = {
+    en: ["How are you?", "I eat rice today.", "I will go to Ziro tomorrow.", "Where do you live?", "The children are playing in the field.", "If it rains, we will stay at home.", "The woman who sells vegetables is my aunt.", "Please give me some water."],
+    hi: ["आप कैसे हैं?", "मैं आज चावल खाता हूँ।", "कल मैं ज़ीरो जाऊँगा।", "तुम्हारा नाम क्या है?", "बच्चे खेत में खेल रहे हैं।"],
+    apt: ["No aya swdo lo?", "Qo swlo apiñ dwdu.", "Mò lemba ho dùudo.", "Nwka armyañ nw na?", "Molu apiñ dwnañdo.", "Mòkw oho milo hiñe dùu.", "Ude ho áamì zima."]
+  };
+
+  function renderLangBar() {
+    const lang = otherLang();
+    $("lang-left").innerHTML = prefs.toApatani ? langSelect() : apPill;
+    $("lang-right").innerHTML = prefs.toApatani ? apPill : langSelect();
+    $("lang-select").addEventListener("change", (e) => { prefs = S.savePrefs({ otherLang: e.target.value }); renderLangBar(); });
+    const input = $("src-input");
+    $("src-pill").textContent = srcIsAp() ? "Apatani" : lang.name;
+    $("out-pill").textContent = srcIsAp() ? lang.name : "Apatani (Tanw Aguñ)";
+    $("src-hint").textContent = srcIsAp() ? "ALDC or everyday spelling" : (lang.code === "en" ? "Words, questions or whole sentences" : "Translated to English first, then to Apatani");
+    input.setAttribute("dir", !srcIsAp() && lang.dir === "rtl" ? "rtl" : "ltr");
+    input.placeholder = srcIsAp() ? "Type Apatani, e.g. No aya swdo lo?" : (lang.code === "en" ? "Type English, e.g. I will go to Ziro tomorrow." : "Type " + lang.name + "…");
+    const ex = srcIsAp() ? EXAMPLES.apt : (EXAMPLES[lang.code] || (lang.code === "en" ? EXAMPLES.en : []));
+    $("example-chips").innerHTML = ex.length ? `<span class="chips-label">Try:</span>` + ex.map((x) => `<button type="button" class="chip" data-example="${esc(x)}">${esc(srcIsAp() ? apSpell(x) : x)}</button>`).join("") : "";
+    $("ai-badge").hidden = !window.ApataniAI.isEnabled();
+    $("mic-btn").title = srcIsAp() ? "Speak Apatani (on-device recogniser, suggestions to pick from)" : "Speak " + lang.name;
+  }
+  $("example-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { $("src-input").value = b.dataset.example; translate(); } });
+  $("swap-btn").addEventListener("click", () => {
+    const carry = last ? (last.toApatani ? last.ap : last.out) : "";
+    prefs = S.savePrefs({ toApatani: !prefs.toApatani });
+    renderLangBar();
+    if (carry) { $("src-input").value = carry; translate(); } else clearOutput();
+  });
+
+  // ---------- translation ----------
+  function setBusy(on, label) {
+    busy = on;
+    const b = $("translate-btn");
+    b.disabled = on;
+    b.innerHTML = on ? esc(label || "Translating…") : "Translate <kbd>⌘↵</kbd>";
+  }
+  function progressMsg(p) {
+    if (!p) return;
+    const what = p.engine === "chrome" ? "browser language pack" : "model";
+    const pct = p.fraction ? Math.round(p.fraction * 100) + "%" : "";
+    setBusy(true, `Downloading ${what} ${pct}${p.totalMB ? " of " + Math.round(p.totalMB) + " MB" : ""}…`);
+  }
+  function clearOutput() {
+    last = null;
+    $("output-area").innerHTML = `<p class="placeholder-msg">The translation appears here, with a word-by-word breakdown showing where each word came from.</p>`;
+    ["gloss-panel", "ai-panel", "engine-badge"].forEach((id) => ($(id).hidden = true));
+    ["speak-btn", "wav-btn", "copy-btn", "fav-btn"].forEach((id) => ($(id).disabled = true));
+    $("voice-note").textContent = "";
+  }
+
+  async function translate() {
+    const text = $("src-input").value.trim();
+    if (!text || busy) return;
+    window.ApataniVoice.stop(); window.ApataniSpeech.stopSpeaking(); setSpeaking(false);
+    const lang = otherLang();
+    const ai = window.ApataniAI.isEnabled();
+    setBusy(true);
+    const notes = [];
+    try {
+      if (prefs.toApatani) {
+        let english = text, pivot = null;
+        if (lang.code !== "en") {
+          try { pivot = await window.ApataniPivot.translate(text, lang.code, "en", { onProgress: progressMsg }); english = pivot.text; notes.push(pivot.note); }
+          catch (e) { if (!ai) throw e; english = null; notes.push(e.message); }
+          setBusy(true);
+        }
+        const rule = english ? window.ApataniEn2Ap.translate(english) : null;
+        let aiRes = null, aiErr = null;
+        if (ai) {
+          setBusy(true, "Asking Claude…");
+          try { aiRes = await window.ApataniAI.translate({ direction: "en2ap", text, sourceLang: lang.code, pivotEnglish: english, draft: rule }); }
+          catch (e) { aiErr = e.message; }
+        }
+        last = { toApatani: true, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes,
+          ap: aiRes ? aiRes.translation : (rule ? rule.text : ""), engine: aiRes ? "AI" : "Dictionary engine" };
+      } else {
+        const rule = window.ApataniAp2En.translate(text);
+        let aiRes = null, aiErr = null;
+        if (ai) {
+          setBusy(true, "Asking Claude…");
+          try { aiRes = await window.ApataniAI.translate({ direction: "ap2en", text, draft: rule }); }
+          catch (e) { aiErr = e.message; }
+        }
+        const english = aiRes ? aiRes.translation : rule.text;
+        let out = english, pivot = null;
+        if (lang.code !== "en") {
+          setBusy(true, "Translating to " + lang.name + "…");
+          try { pivot = await window.ApataniPivot.translate(english, "en", lang.code, { onProgress: progressMsg }); out = pivot.text; notes.push(pivot.note); }
+          catch (e) { notes.push(e.message); out = null; }
+        }
+        last = { toApatani: false, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes, out: out || english, outIsEnglish: !out, ap: text, engine: aiRes ? "AI" : "Dictionary engine" };
+      }
+      renderOutput(last);
+      S.addHistory({ from: prefs.toApatani ? lang.code : "apt", to: prefs.toApatani ? "apt" : lang.code, src: text, out: prefs.toApatani ? last.ap : last.out, pivot: last.english, engine: last.engine });
+    } catch (e) {
+      clearOutput();
+      $("output-area").innerHTML = `<p class="error-msg">${esc(e.message)}</p>`;
+    } finally {
+      setBusy(false);
+    }
+  }
+  $("translate-btn").addEventListener("click", translate);
+  $("src-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); translate(); } });
+  $("clear-input-btn").addEventListener("click", () => { $("src-input").value = ""; clearOutput(); $("src-input").focus(); });
+
+  // Tokenise exactly as the Apatani voice does, so word highlighting lines up.
+  function apSentenceHTML(ap) {
+    let wi = 0;
+    return (String(ap).match(/[^\s.,!?;:"“”()]+|[.,!?;:]+|\s+/g) || []).map((t) => {
+      if (/^\s+$/.test(t)) return " ";
+      if (/^[.,!?;:]+$/.test(t)) return esc(t);
+      const unk = /^⟨.*⟩$/.test(t);
+      return `<span class="w${unk ? " w-unk" : ""}" data-wi="${wi++}">${esc(unk ? t : apSpell(t))}</span>`;
+    }).join("");
+  }
+
+  function renderOutput(r) {
+    const lang = LANGS.get(r.lang);
+    let html = "";
+    if (r.toApatani) {
+      html += `<div class="out-main">${apSentenceHTML(r.ap)}</div>`;
+      if (prefs.orthography === "both" && everyday(r.ap) !== r.ap) html += `<div class="out-alt">${esc(everyday(r.ap))}</div>`;
+      if (r.lang !== "en" && r.english) html += `<div class="out-pivot"><span>Via English</span> ${esc(r.english)}</div>`;
+      if (r.rule && !r.ai) html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of words found in the dictionaries</div>`;
+    } else {
+      html += `<div class="out-main"${lang && lang.dir === "rtl" && !r.outIsEnglish ? ' dir="rtl"' : ""}>${esc(r.out)}</div>`;
+      if (r.lang !== "en") html += `<div class="out-pivot"><span>English</span> ${esc(r.english)}</div>`;
+      const gl = (r.rule.sentences || []).map((s) => s.gloss).filter(Boolean).join("  ·  ");
+      if (gl) html += `<div class="out-gloss"><span>Literally</span> ${esc(gl)}</div>`;
+      html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of Apatani words recognised</div>`;
+    }
+    $("output-area").innerHTML = html;
+    const badge = $("engine-badge");
+    badge.hidden = false;
+    badge.textContent = r.ai ? "AI · checked against dictionary" : (r.rule && r.rule.sentences && r.rule.sentences.every((s) => s.memory) ? "From the dictionaries' examples" : "Dictionary engine");
+    ["speak-btn", "copy-btn", "fav-btn"].forEach((id) => ($(id).disabled = false));
+    $("wav-btn").disabled = !r.toApatani;
+    $("fav-btn").textContent = S.isFavorite(r.ap, r.toApatani ? r.src : r.english) ? "★" : "☆";
+    updateVoiceNote();
+    renderAI(r);
+    renderGloss(r);
+  }
+
+  function renderAI(r) {
+    const p = $("ai-panel");
+    if (!r.ai && !r.aiErr) { p.hidden = true; return; }
+    p.hidden = false;
+    if (r.aiErr) { p.innerHTML = `<div class="ai-head">AI mode</div><p class="error-msg">${esc(r.aiErr)} The dictionary engine's translation is shown instead.</p>`; return; }
+    const a = r.ai;
+    const ruleText = r.toApatani ? (r.rule ? r.rule.text : "") : r.rule.text;
+    let h = `<div class="ai-head">AI mode <span class="conf conf-${esc(a.confidence)}">${esc(a.confidence)} confidence</span></div>`;
+    if (ruleText && ruleText !== a.translation) h += `<p class="fine"><b>Dictionary engine said:</b> ${esc(r.toApatani ? apSpell(ruleText) : ruleText)}</p>`;
+    if (a.unverified && a.unverified.length) h += `<p class="warn">Not found in either dictionary: ${a.unverified.map((w) => `<b>${esc(w)}</b>`).join(", ")}. Treat these words with care.</p>`;
+    if (a.notes) h += `<p class="fine">${esc(a.notes)}</p>`;
+    if (a.words && a.words.length) h += `<div class="ai-words">${a.words.map((w) => `<span class="chip-sm${w.from_dictionary ? "" : " chip-warn"}" title="${esc(w.english)}">${esc(apSpell(w.apatani))}<small>${esc(w.gloss)}</small></span>`).join("")}</div>`;
+    p.innerHTML = h;
+  }
+
+  function renderGloss(r) {
+    const words = (r.rule && r.rule.words) || [];
+    const panel = $("gloss-panel");
+    panel.hidden = !words.length;
+    $("gloss-chips").innerHTML = words.map((w, i) => {
+      const src = w.inferred ? "inferred" : (w.src || "unknown");
+      const title = [SRC_LABEL[src] || src, w.note].filter(Boolean).join(" — ");
+      const au = w.au || (window.ApataniVoice && window.ApataniVoice.clipFor(w.ap));
+      return `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
+        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}</span></button>`;
+    }).join("");
+    const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])];
+    $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
+    $("correct-en").value = r.toApatani ? (r.english || r.src) : r.english;
+    $("correct-ap").value = r.toApatani ? r.ap : r.src;
+  }
+  $("gloss-chips").addEventListener("click", (e) => { const b = e.target.closest(".gchip[data-au]"); if (b) window.ApataniVoice.playClip(b.dataset.au).catch((err) => toast(err.message)); });
+
+  $("correct-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    S.addCorrection($("correct-en").value, $("correct-ap").value);
+    window.ApataniEn2Ap.resetMemory && window.ApataniEn2Ap.resetMemory();
+    window.ApataniAp2En.resetMemory && window.ApataniAp2En.resetMemory();
+    toast("Correction saved. It will be used next time.");
+    renderSaved();
+  });
+
+  // ---------- copy, save ----------
+  $("copy-btn").addEventListener("click", async () => {
+    if (!last) return;
+    const t = last.toApatani ? apSpell(last.ap) : last.out;
+    try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { toast("Copy failed: " + e.message); }
+  });
+  $("fav-btn").addEventListener("click", () => {
+    if (!last) return;
+    const on = S.toggleFavorite({ ap: last.ap, en: last.toApatani ? last.src : last.english });
+    $("fav-btn").textContent = on ? "★" : "☆";
+    toast(on ? "Saved" : "Removed from saved");
+    renderSaved();
+  });
+
+  // ---------- speech output ----------
+  $("rate").value = prefs.rate;
+  $("rate-val").textContent = Number(prefs.rate).toFixed(2) + "×";
+  $("rate").addEventListener("input", (e) => { prefs = S.savePrefs({ rate: +e.target.value }); $("rate-val").textContent = (+e.target.value).toFixed(2) + "×"; });
+
+  async function updateVoiceNote() {
+    const n = $("voice-note");
+    if (!last) { n.textContent = ""; return; }
+    if (last.toApatani) {
+      const c = window.ApataniVoice.coverage(last.ap);
+      n.textContent = `Native speaker: ${c.recorded} of ${c.words} words recorded whole` + (c.joined ? `, ${c.joined} joined from parts` : "") + (c.synthetic ? `, ${c.synthetic} synthetic` : "");
+    } else {
+      const lang = LANGS.get(last.outIsEnglish ? "en" : last.lang);
+      const v = await window.ApataniSpeech.voiceFor(lang.bcp);
+      n.textContent = v ? "Voice: " + v.name : `No ${lang.name} voice on this device`;
+    }
+  }
+
+  let speaking = false;
+  function setSpeaking(on) { speaking = on; $("speak-label").textContent = on ? "Stop" : "Listen"; $("speak-btn").querySelector(".speak-icon").textContent = on ? "■" : "▶"; }
+  $("speak-btn").addEventListener("click", async () => {
+    if (!last) return;
+    if (speaking) { window.ApataniVoice.stop(); window.ApataniSpeech.stopSpeaking(); setSpeaking(false); return; }
+    setSpeaking(true);
+    try {
+      if (last.toApatani) {
+        await window.ApataniVoice.speak(last.ap, {
+          rate: prefs.rate,
+          onWord: (i) => document.querySelectorAll("#output-area .w").forEach((w) => w.classList.toggle("speaking", +w.dataset.wi === i)),
+          onEnd: () => setSpeaking(false)
+        });
+      } else {
+        const lang = LANGS.get(last.outIsEnglish ? "en" : last.lang);
+        await window.ApataniSpeech.speak(last.out, lang.bcp, { rate: prefs.rate });
+        setSpeaking(false);
+      }
+    } catch (e) { setSpeaking(false); toast(e.message, 5000); }
+  });
+  $("wav-btn").addEventListener("click", async () => {
+    if (!last || !last.toApatani) return;
+    try {
+      const blob = await window.ApataniVoice.exportWav(last.ap, { rate: prefs.rate });
+      if (!blob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = everyday(last.ap).replace(/[^\w\s-]/g, "").trim().slice(0, 40).replace(/\s+/g, "_") + ".wav";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { toast(e.message); }
+  });
+
+  // ---------- speech input ----------
+  let micState = null;
+  const micPanel = $("mic-panel");
+  function closeMic() { micPanel.hidden = true; micPanel.innerHTML = ""; $("mic-btn").classList.remove("live"); micState = null; }
+
+  function offlineConsent(what, size, onYes) {
+    micPanel.hidden = false;
+    micPanel.innerHTML = `<p>${esc(what)} needs a one-time download of about ${esc(size)}, which then runs on this device and is cached.</p>
+      <div class="row"><button type="button" class="primary-btn" id="mic-consent">Download and continue</button><button type="button" class="text-btn" id="mic-cancel">Cancel</button></div>`;
+    $("mic-consent").onclick = () => { prefs = S.savePrefs({ offlineModels: true }); onYes(); };
+    $("mic-cancel").onclick = closeMic;
+  }
+
+  async function recordWithPanel(label, maxSeconds) {
+    micPanel.hidden = false;
+    micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>${esc(label)}</span><span class="meter"><i id="mic-level"></i></span><button type="button" class="secondary-btn" id="mic-stop">Done</button></div>`;
+    $("mic-btn").classList.add("live");
+    const rec = await window.ApataniSpeech.record({ maxSeconds, onLevel: (v) => { const m = $("mic-level"); if (m) m.style.width = Math.min(100, v * 160) + "%"; } });
+    micState = rec;
+    $("mic-stop").onclick = () => rec.stop();
+    return rec.stop();
+  }
+
+  async function apatniMic() {
+    if (!prefs.offlineModels && !window.ApataniSTT.isLoaded()) return offlineConsent("Speaking Apatani", "77 MB", apatniMic);
+    let audio;
+    try { audio = await recordWithPanel("Say a word or a short sentence in Apatani…", 8); }
+    catch (e) { closeMic(); return toast(e.message, 5000); }
+    $("mic-btn").classList.remove("live");
+    micPanel.innerHTML = `<p class="fine" id="mic-status">Listening back…</p>`;
+    try {
+      const r = await window.ApataniSTT.recognize(audio, (p) => { const s = $("mic-status"); if (s) s.textContent = `Downloading the phone recogniser ${Math.round(p.fraction * 100)}% of ${Math.round(p.totalMB || 77)} MB…`; });
+      renderPickList(r);
+    } catch (e) { micPanel.innerHTML = `<p class="error-msg">${esc(e.message)}</p>`; }
+  }
+
+  function renderPickList(r) {
+    if (!r.words.length && !r.sentences.length) { micPanel.innerHTML = `<p class="fine">Nothing was heard. Try again closer to the microphone.</p>`; return; }
+    const item = (kind, ap, en, au, i) => `<li><button type="button" class="pick" data-kind="${kind}" data-i="${i}">${esc(apSpell(ap))}</button><span class="pick-en">${esc(en || "")}</span>${au ? `<button type="button" class="icon-btn sm" data-au="${esc(au)}" title="Hear the recording">▶</button>` : ""}</li>`;
+    micPanel.innerHTML = `<div class="pick-head"><span>Heard: <code>${esc(r.heard)}</code></span><button type="button" class="text-btn" id="mic-close">Close</button></div>
+      <p class="fine">Apatani speech recognition is experimental: the right answer is usually among these. Pick one.</p>
+      ${r.sentences.length ? `<h4>Sentences</h4><ul class="pick-list">${r.sentences.map((s, i) => item("s", s.ap, s.en, null, i)).join("")}</ul>` : ""}
+      ${r.words.length ? `<h4>Words</h4><ul class="pick-list">${r.words.map((w, i) => item("w", w.a, w.en, w.au, i)).join("")}</ul>` : ""}`;
+    $("mic-close").onclick = closeMic;
+    micPanel.onclick = (e) => {
+      const au = e.target.closest("[data-au]");
+      if (au) { window.ApataniVoice.playClip(au.dataset.au); return; }
+      const p = e.target.closest(".pick");
+      if (!p) return;
+      const inp = $("src-input");
+      if (p.dataset.kind === "s") inp.value = r.sentences[+p.dataset.i].ap;
+      else inp.value = (inp.value.trim() ? inp.value.trim() + " " : "") + r.words[+p.dataset.i].a;
+      closeMic();
+      translate();
+    };
+  }
+
+  async function otherMic() {
+    const lang = otherLang();
+    const SP = window.ApataniSpeech;
+    if (SP.sttSupported()) {
+      micPanel.hidden = false;
+      micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>Listening (${esc(lang.name)})…</span><button type="button" class="secondary-btn" id="mic-stop">Done</button></div>`;
+      $("mic-btn").classList.add("live");
+      try {
+        const h = SP.listen(lang.bcp, {
+          onInterim: (t) => { $("src-input").value = t; },
+          onFinal: (t) => { $("src-input").value = t; translate(); },
+          onError: (e) => toast(e.message, 5000),
+          onEnd: closeMic
+        });
+        micState = h;
+        $("mic-stop").onclick = () => h.stop();
+      } catch (e) { closeMic(); toast(e.message); }
+      return;
+    }
+    if (!lang.whisper) return toast("Speech input for " + lang.name + " is not available in this browser.", 5000);
+    if (!prefs.offlineModels) return offlineConsent("Speech input in this browser", "80 MB", otherMic);
+    let audio;
+    try { audio = await recordWithPanel("Speak now (" + lang.name + ")…", 15); } catch (e) { closeMic(); return toast(e.message, 5000); }
+    micPanel.innerHTML = `<p class="fine" id="mic-status">Transcribing on this device…</p>`;
+    try {
+      const t = await SP.whisper(audio, lang.whisper, (p) => { const s = $("mic-status"); if (s) s.textContent = `Downloading Whisper ${Math.round(p.fraction * 100)}%…`; });
+      closeMic();
+      if (t) { $("src-input").value = t; translate(); } else toast("Nothing was heard.");
+    } catch (e) { micPanel.innerHTML = `<p class="error-msg">${esc(e.message)}</p>`; }
+  }
+
+  $("mic-btn").addEventListener("click", () => {
+    if (micState) { micState.stop(); return; }
+    srcIsAp() ? apatniMic() : otherMic();
+  });
+
+  // ---------- dictionary ----------
+  let dictShown = 0, dictResults = [];
+  const PAGE = 60;
+  function dictSearch() {
+    const q = $("dict-search").value.trim();
+    const src = $("dict-src").value, audioOnly = $("dict-audio").checked;
+    let list;
+    if (!q) list = L.entries.filter((e) => e.src === "TA").slice().sort((a, b) => (b.f || 0) - (a.f || 0));
+    else {
+      const seen = new Set(); list = [];
+      const add = (e) => { if (e && !seen.has(e.id)) { seen.add(e.id); list.push(e); } };
+      (L.ap(q) || []).forEach(add);
+      (L.en(q.toLowerCase()) || []).forEach((c) => add(c.entry));
+      const ql = q.toLowerCase(), qk = L.loose(q);
+      for (const e of L.entries) {
+        if (list.length > 400) break;
+        if (L.loose(e.a).startsWith(qk) || (ql.length > 2 && new RegExp("\\b" + ql.replace(/[^\w\s]/g, "")).test(String(e.e).toLowerCase()))) add(e);
+      }
+    }
+    return list.filter((e) => (src === "all" || e.src === src) && (!audioOnly || e.au));
+  }
+  function renderDictionary(reset) {
+    if (reset) { dictResults = dictSearch(); dictShown = 0; $("dict-grid").innerHTML = ""; }
+    const next = dictResults.slice(dictShown, dictShown + PAGE);
+    dictShown += next.length;
+    $("dict-grid").insertAdjacentHTML("beforeend", next.map((e) => {
+      const ex = (e.rec && e.rec.x) || [];
+      return `<article class="dict-card">
+        <div class="dict-head"><div>${apHTML(e.a, "dict-word")}</div>${e.au ? `<button type="button" class="icon-btn sm" data-au="${esc(e.au)}" title="Hear a native speaker">▶</button>` : ""}</div>
+        <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}">${e.src === "TA" ? "Tanw Aguñ" : "DAL"}</span></div>
+        <p class="dict-gloss">${esc(e.e)}</p>
+        ${ex.slice(0, 2).map(([a, en]) => `<p class="dict-ex">${esc(apSpell(a))}<br /><span>${esc(en)}</span></p>`).join("")}
+      </article>`;
+    }).join(""));
+    $("dict-results-count").textContent = dictResults.length ? `Showing ${dictShown} of ${dictResults.length}` : "No entries found";
+    $("dict-load-more").hidden = dictShown >= dictResults.length;
+  }
+  let dictTimer = 0;
+  $("dict-search").addEventListener("input", () => { clearTimeout(dictTimer); dictTimer = setTimeout(() => renderDictionary(true), 220); });
+  $("dict-src").addEventListener("change", () => renderDictionary(true));
+  $("dict-audio").addEventListener("change", () => renderDictionary(true));
+  $("dict-load-more").addEventListener("click", () => renderDictionary(false));
+  $("dict-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-au]"); if (b) window.ApataniVoice.playClip(b.dataset.au).catch((err) => toast(err.message)); });
+
+  // ---------- phrasebook & grammar ----------
+  function renderPhrasebook() {
+    const cats = [...new Set((G.phrasebook || []).map((p) => p.category))];
+    $("phrasebook-list").innerHTML = cats.map((c) => `<h3>${esc(c)}</h3>` + G.phrasebook.filter((p) => p.category === c).map((p, i) =>
+      `<div class="phrase-row"><button type="button" class="icon-btn sm" data-say="${esc(p.aldc)}" title="Listen">▶</button>
+        <div><div>${apHTML(p.aldc, "phrase-ap")}</div><div class="phrase-en">${esc(p.en)}</div>${p.note ? `<div class="fine">${esc(p.note)}</div>` : ""}</div>
+        <button type="button" class="text-btn" data-use="${esc(p.aldc)}">Translate</button></div>`).join("")).join("");
+  }
+  $("phrasebook-list").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-say]");
+    if (s) { window.ApataniVoice.speak(s.dataset.say, { rate: prefs.rate }).catch((err) => toast(err.message)); return; }
+    const u = e.target.closest("[data-use]");
+    if (u) { prefs = S.savePrefs({ toApatani: false }); renderLangBar(); $("src-input").value = u.dataset.use; showTab("translator"); translate(); }
+  });
+
+  function renderGrammarTables() {
+    const P = G.pronouns || {};
+    const PN = { "1sg": "I", "2sg": "you", "3sg": "he / she", "1pl": "we", "1pl.incl": "we (incl.)", "1pl.excl": "we (excl.)", "2pl": "you all", "3pl": "they" };
+    $("pronoun-table").innerHTML = `<thead><tr><th></th><th>subject</th><th>my / your…</th><th>object</th><th>for</th><th>has</th></tr></thead><tbody>` +
+      Object.keys(P).map((k) => `<tr><th>${esc(PN[k] || k)}</th>${["nom", "gen", "acc", "dat", "poss"].map((c) => `<td>${esc(apSpell(P[k][c] || "—"))}</td>`).join("")}</tr>`).join("") + "</tbody>";
+    $("suffix-table").innerHTML = `<thead><tr><th>ending</th><th>meaning</th><th>source</th></tr></thead><tbody>` +
+      (G.suffixes || []).map((s) => `<tr><td><b>-${esc(apSpell(s.form))}</b></td><td>${esc(s.gloss)}</td><td class="fine">${esc(s.src || "")}</td></tr>`).join("") + "</tbody>";
+    $("classifier-table").innerHTML = `<thead><tr><th>word</th><th>used for</th><th>examples</th></tr></thead><tbody>` +
+      (G.classifiers || []).map((c) => `<tr><td><b>${esc(apSpell(c.clf))}</b></td><td>${esc(c.gloss)}</td><td class="fine">${esc((c.nouns || []).slice(0, 8).join(", "))}</td></tr>`).join("") + "</tbody>";
+    $("alphabet-table").innerHTML = `<thead><tr><th>letter</th><th>sound</th><th>everyday</th><th>example</th></tr></thead><tbody>` +
+      (G.alphabet || []).map((a) => `<tr><td><b>${esc(a.letter)}</b></td><td>/${esc(a.ipa)}/</td><td>${esc(a.everyday)}</td><td>${esc(a.example || "")} <span class="fine">${esc(a.gloss || "")}</span></td></tr>`).join("") + "</tbody>";
+  }
+
+  // ---------- saved ----------
+  function renderSaved() {
+    const favs = S.getFavorites();
+    $("saved-count-badge").textContent = favs.length;
+    $("favorites-list").innerHTML = favs.length ? favs.map((f) => `<div class="saved-item" data-id="${f.id}">
+        <div class="saved-main"><div>${apHTML(f.ap)}</div><div class="phrase-en">${esc(f.en)}</div>
+        <input class="note-input" data-note="${f.id}" value="${esc(f.note)}" placeholder="Add a note…" /></div>
+        <div class="saved-actions"><button type="button" class="icon-btn sm" data-say="${esc(f.ap)}">▶</button><button type="button" class="text-btn danger" data-del-fav="${f.id}">Delete</button></div></div>`).join("")
+      : `<p class="fine">Nothing saved yet. Use ☆ on a translation.</p>`;
+    const filter = ($("history-filter").value || "").toLowerCase();
+    const hist = S.getHistory().filter((h) => !filter || (h.src + " " + h.out).toLowerCase().includes(filter));
+    const name = (c) => (c === "apt" ? "Apatani" : (LANGS.get(c) || { name: c }).name);
+    $("history-list").innerHTML = hist.length ? hist.slice(0, 80).map((h) => `<div class="saved-item">
+        <div class="saved-main" data-load="${h.id}"><div class="fine">${esc(name(h.from))} → ${esc(name(h.to))}</div><div>${esc(h.src)}</div><div class="phrase-en">${esc(h.to === "apt" ? apSpell(h.out) : h.out)}</div></div>
+        <div class="saved-actions"><button type="button" class="text-btn danger" data-del-hist="${h.id}">×</button></div></div>`).join("")
+      : `<p class="fine">No translations yet.</p>`;
+    const cor = S.getCorrections();
+    $("corrections-list").innerHTML = cor.length ? cor.map((c) => `<div class="saved-item"><div class="saved-main"><div>${esc(c.en)}</div><div>${apHTML(c.ap)}</div></div>
+        <div class="saved-actions"><button type="button" class="text-btn danger" data-del-cor="${c.id}">Delete</button></div></div>`).join("")
+      : `<p class="fine">No corrections yet.</p>`;
+  }
+  $("tab-storage").addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.dataset.say) { window.ApataniVoice.speak(t.dataset.say, { rate: prefs.rate }).catch((err) => toast(err.message)); return; }
+    if (t.dataset.delFav) { S.deleteFavorite(t.dataset.delFav); renderSaved(); return; }
+    if (t.dataset.delHist) { S.deleteHistory(t.dataset.delHist); renderSaved(); return; }
+    if (t.dataset.delCor) { S.deleteCorrection(t.dataset.delCor); window.ApataniEn2Ap.resetMemory && window.ApataniEn2Ap.resetMemory(); window.ApataniAp2En.resetMemory && window.ApataniAp2En.resetMemory(); renderSaved(); return; }
+    const ld = t.closest("[data-load]");
+    if (ld) {
+      const h = S.getHistory().find((x) => x.id === ld.dataset.load);
+      if (!h) return;
+      prefs = S.savePrefs(h.to === "apt" ? { toApatani: true, otherLang: h.from } : { toApatani: false, otherLang: h.to });
+      renderLangBar(); $("src-input").value = h.src; showTab("translator"); translate();
+    }
+  });
+  $("tab-storage").addEventListener("change", (e) => { if (e.target.dataset.note) S.updateFavoriteNote(e.target.dataset.note, e.target.value); });
+  $("history-filter").addEventListener("input", renderSaved);
+  $("clear-history-btn").addEventListener("click", () => { if (confirm("Clear all translation history in this browser?")) { S.clearHistory(); renderSaved(); } });
+  $("export-json-btn").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([S.exportAll()], { type: "application/json" }));
+    a.download = "tanw-agun-backup.json"; a.click();
+  });
+  $("import-json-input").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { S.importAll(await f.text()); prefs = S.getPrefs(); renderSaved(); toast("Backup restored"); } catch (err) { toast("Could not read that file: " + err.message); }
+    e.target.value = "";
+  });
+
+  // ---------- settings ----------
+  function renderSettings() {
+    const AI = window.ApataniAI;
+    $("ai-model").textContent = AI.MODEL;
+    $("ai-key").value = "";
+    $("ai-key").placeholder = AI.getKey() ? "Key saved (••••" + AI.getKey().slice(-4) + ")" : "sk-ant-…";
+    $("ai-on").checked = AI.isEnabled();
+    $("ai-on").disabled = !AI.getKey();
+    $("offline-on").checked = !!prefs.offlineModels;
+  }
+  $("ai-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const k = $("ai-key").value.trim();
+    if (!/^sk-ant-/.test(k)) { toast("That does not look like an Anthropic API key (it should start with sk-ant-)."); return; }
+    window.ApataniAI.setKey(k); window.ApataniAI.setEnabled(true);
+    renderSettings(); renderLangBar(); toast("Key saved. AI mode is on.");
+  });
+  $("ai-remove").addEventListener("click", () => { window.ApataniAI.clearKey(); renderSettings(); renderLangBar(); toast("Key removed from this browser."); });
+  $("ai-on").addEventListener("change", (e) => { window.ApataniAI.setEnabled(e.target.checked); renderLangBar(); });
+  $("offline-on").addEventListener("change", (e) => { prefs = S.savePrefs({ offlineModels: e.target.checked }); });
+
+  $("check-support").addEventListener("click", async () => {
+    const t = $("support-table");
+    t.innerHTML = `<tbody><tr><td>Checking…</td></tr></tbody>`;
+    const SP = window.ApataniSpeech;
+    const rows = await Promise.all(LANGS.list.map(async (l) => {
+      const v = await SP.voiceFor(l.bcp);
+      const a = l.code === "en" ? null : await window.ApataniPivot.availability(l.code);
+      const tr = l.code === "en" ? "direct" : [a.chrome === "available" ? "browser (ready)" : /downloadable|downloading/.test(a.chrome) ? "browser (pack download)" : null,
+        a.opus !== "no" ? "offline model" + (a.opus === "basic" ? " (basic)" : a.opus === "into English only" ? " (into English only)" : "") : null, a.ai ? "AI mode" : null].filter(Boolean).join(", ") || "—";
+      const stt = SP.sttSupported() ? "browser" : (l.whisper ? "Whisper (offline)" : "—");
+      return `<tr><th>${esc(l.name)}</th><td>${esc(tr)}</td><td>${v ? esc(v.name) : "—"}</td><td>${esc(stt)}</td></tr>`;
+    }));
+    const ap = `<tr class="hl"><th>Apatani</th><td>dictionary engine${window.ApataniAI.isEnabled() ? " + AI mode" : ""}</td><td>native-speaker recordings</td><td>phone recogniser (offline, pick from suggestions)</td></tr>`;
+    t.innerHTML = `<thead><tr><th>Language</th><th>Translation with English</th><th>Voice on this device</th><th>Speech input</th></tr></thead><tbody>${ap}${rows.join("")}</tbody>`;
+  });
+
+  function renderSources() {
+    const st = L.stats();
+    $("sources").innerHTML = `
+      <p><b>Educational use.</b> This site is a free, non-commercial educational project for learners of Apatani. It is not an official translation service and is not affiliated with the Apatani Language Development Committee (ALDC), the Apatani Language Society or the dictionaries' authors. Please do not use it, or the data in it, commercially. If you are a rights holder and want something changed or removed, open an issue on the project's GitHub repository.</p>
+      <p><b>Tanw Aguñ</b> — the ALDC Apatani dictionary by Tage Kanno, Hage Yaapa and others (language.apatani.org), ${st.ta.toLocaleString()} entries and 3,686 native-speaker recordings. Licence: CC BY 4.0.</p>
+      <p><b>Dictionary of the Apatani Language</b> — Apatani Language Project, compiled by Pascal Bouchery with Apatani contributors (2009), ${st.dal.toLocaleString()} entries and ${((window.APATANI_DAL && window.APATANI_DAL.examples) || []).length.toLocaleString()} example sentences. Its notice allows private and educational, non-commercial use; this site is non-commercial.</p>
+      <p><b>Grammar</b> — Mark W. Post &amp; Tage Kanno (2013), “Apatani phonology and lexicon, with a special focus on tone”, <i>Himalayan Linguistics</i> 12(1); the DAL grammar notes; Tanw Aguñ.</p>
+      <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
+      <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
+    $("lex-stats").textContent = `${(st.ta + st.dal).toLocaleString()} dictionary entries`;
+    $("dict-count-badge").textContent = (st.ta + st.dal).toLocaleString();
+  }
+
+  // ---------- start ----------
+  applyTheme(); syncOrthoButtons(); renderLangBar(); renderPhrasebook(); renderGrammarTables(); renderSaved(); renderSources();
+})();

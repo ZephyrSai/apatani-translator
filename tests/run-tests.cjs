@@ -1,0 +1,65 @@
+// Regression tests for the translation engines. Run: node tests/run-tests.cjs
+// Each case was checked by hand against the dictionaries' examples and Post & Kanno (2013).
+// A failing case is not always a bug in the new code: read the diff, then update the case if the new output is better.
+const fs = require("fs"), path = require("path");
+const { load } = require("./load.cjs");
+const c = load();
+const EN = c.ApataniEn2Ap, AP = c.ApataniAp2En;
+
+const en2ap = [
+  ["I eat rice today.", "Qo swlo apiñ dwdu."],
+  ["Where do you live?", null],
+  ["What is your name?", "Nwka armyañ nw na?"],
+  ["My mother is cooking.", "Qwka anẁ xwwdo."],
+  ["The woman who sells vegetables is my aunt.", "Zimw hamañ pyu'nwñ hww qwka ata."],
+  ["How old are you?", "No nwtañpà axáado?"],
+  ["I go to the field every day.", "Qo alo kamyañ ají ho indu."],
+  ["Do you speak Apatani?", "No Apatani mi ludu ha?"],
+];
+
+const ap2en = [
+  ["No aya swdo lo?", "You are good?"],
+  ["Qo aya swdu.", "I am good."],
+  ["Qwka armyañ hww Kanno.", "My name is Kanno."],
+  ["No no hokw?", "Where are you from?"],
+  ["Qo Ziro hokw.", "I am from Ziro."],
+  ["Hukw tarw na?", "Whose shirt is this?"],
+  ["Mò lemba ho dùudo.", "He lives in the village."],
+  ["Molu apiñ dwnañdo.", "They want to eat the rice."],
+  ["Ude ho áamì zima.", "The cat is not in the house."],
+  ["Mòkw oho milo hiñe dùu.", "He has three sons."],
+  ["Mò áamane.", "He did not come."],
+  ["Dwyo!", "Don't eat!"],
+  ["Qwmi imikwneñ pe!", "Let me sleep!"],
+  ["Zimw hamañ pyu'nwñ hww qwka ata.", "The woman who sells vegetables is my aunt."],
+  ["Qwka akì kanwñ hww pulúumane.", "The dog that I see was not white."],
+  ["Hime atañ ají ho sohdo.", "The kids play in the farm."],
+  ["Aga dwto a!", "Eat quickly!"],
+  ["No nwtañpà axáado?", "How old are you?"],
+  ["Qo alo kamyañ ají ho indu.", "I go to the farm every day."],
+];
+
+let fail = 0, pass = 0;
+const check = (dir, src, want, got) => {
+  if (want == null || got === want) { pass++; return; }
+  fail++;
+  console.log(`FAIL ${dir}  ${src}\n     want: ${want}\n     got:  ${got}`);
+};
+for (const [s, want] of en2ap) check("en→ap", s, want, EN.translate(s).text);
+for (const [s, want] of ap2en) check("ap→en", s, want, AP.translate(s, { noMemory: true }).text);
+
+// Round trip: every English→Apatani output should come back with no unanalysed Apatani words.
+for (const [s] of en2ap) {
+  const back = AP.translate(EN.translate(s).text, { noMemory: true });
+  if (back.coverage < 1) { fail++; console.log(`FAIL round trip  ${s}  (${Math.round(back.coverage * 100)}% of words analysed)`); } else pass++;
+}
+
+// Dictionary coverage on a broader English sentence list.
+const S = fs.readFileSync(path.join(__dirname, "sentences_en.txt"), "utf8").split("\n").filter(Boolean);
+let cov = 0;
+for (const s of S) cov += EN.translate(s).coverage;
+const mean = cov / S.length;
+if (mean < 0.97) { fail++; console.log(`FAIL coverage ${(mean * 100).toFixed(1)}% < 97% on tests/sentences_en.txt`); } else pass++;
+
+console.log(`\n${pass} passed, ${fail} failed · English sentence coverage ${(mean * 100).toFixed(1)}%`);
+process.exit(fail ? 1 : 0);

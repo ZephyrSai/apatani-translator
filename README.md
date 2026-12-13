@@ -1,0 +1,63 @@
+# Tanw Aguñ Studio: an Apatani translator
+
+A static web app that translates between **Apatani** (*Tanw Aguñ*, a Tani language of the Ziro valley, Arunachal Pradesh) and English, Hindi and 20 other languages. It also offers dictionary search, Apatani audio, and speech input and output. It runs in the browser and needs no server, so GitHub Pages can host it as it is.
+
+> **For educational, non-commercial use only.** This is a free learning tool, not an official translation service. It is not affiliated with the Apatani Language Development Committee (ALDC), the Apatani Language Society or the dictionaries' authors. The dictionary data belongs to its authors and is used under their terms (see [ATTRIBUTION.md](ATTRIBUTION.md)). Please do not use the app or its data commercially. If you hold rights to any of the data and want it changed or removed, open an issue.
+
+> **Machine translation of Apatani is experimental.** No openly shareable parallel corpus exists, so the engine is built from dictionaries and published grammar, not trained on translations. Check anything important with a fluent speaker. Every output shows, word by word, where each Apatani form came from, and it flags guesses and English loans instead of hiding them.
+
+## What it does
+
+- **Both directions.** It translates English → Apatani and Apatani → English, including relative clauses ("The woman who sells vegetables is my aunt"), questions, negation, the person-sensitive tense suffixes (*-du/-do*, *-to/-ne*, *-ci/-kiñdo*), possession, posture existentials, numerals with classifiers, and imperatives.
+- **Other languages through English.** Hindi, 12 more Indian languages (Assamese, Bengali, Gujarati, Kannada, Malayalam, Marathi, Nepali, Odia, Punjabi, Tamil, Telugu, Urdu), and Arabic, Chinese, French, German, Japanese, Korean, Russian and Spanish. For each language the app uses, in this order:
+  1. the browser's built-in translator (Chrome on a desktop);
+  2. on-device Opus-MT models, once you allow them in Settings;
+  3. AI mode, if you turned it on.
+- **A word-by-word breakdown.** Each Apatani word is coloured by its source: *Tanw Aguñ*, DAL, grammar, inferred, loan or unknown.
+- **Apatani voice.** Words are played from **3,686 native-speaker recordings**. An inflected word is stitched together from the recordings of its root and suffix. A formant synthesiser is used only for pieces that have no recording, and the app tells you how much of each sentence is recorded, joined or synthetic. You can download the result as a WAV file.
+- **Apatani speech input.** An on-device phone recogniser turns your speech into sounds and offers the closest dictionary words and phrasebook sentences to pick from. It is not free dictation: there is no Apatani speech corpus to train one on.
+- **Speech for the other languages.** Voices and speech recognition come from the browser where it supports them. Otherwise an on-device Whisper model handles speech input. English and Hindi work in most desktop browsers. Voices for the other languages depend on the operating system, and **Settings → What works in this browser** lists them for your device.
+- **Optional AI mode (bring your own key).** With an Anthropic API key, Claude (`claude-opus-5-5`) checks each sentence against the dictionary entries, example sentences and the rule engine's draft. Every Apatani word it returns is checked against the dictionaries. The key is stored only in your browser and is sent only to `api.anthropic.com`.
+- **Dictionary, phrasebook and grammar tables.** 12,882 entries from two dictionaries, searchable in English or Apatani. Spelling can be shown in ALDC script, everyday spelling, or both.
+- **Your corrections.** Fix a translation once and the app reuses your version from then on. History, saved phrases and corrections stay in `localStorage`, and you can export or import them as JSON.
+
+## Run it locally
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Then open <http://localhost:8765>. Speech input needs `localhost` or HTTPS.
+
+## Tests
+
+```bash
+node tests/run-tests.cjs
+```
+
+The tests run the engines in Node against hand-checked sentence pairs, round trips, and the dictionary coverage of `tests/sentences_en.txt`.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `js/core/en2ap.js` | English → Apatani: compromise parse → clause structure → SOV generator with person-sensitive suffixes |
+| `js/core/ap2en.js` | Apatani → English: morphological analyser (root + suffix chains) → phrases → English generator |
+| `js/core/lexindex.js` | Lookups and ranking over both dictionaries |
+| `js/core/numbers.js` | Numerals and classifiers |
+| `js/core/pivot.js` | Other languages ↔ English (built-in translator → Opus-MT → AI mode) |
+| `js/core/ai.js` | Optional AI mode (Anthropic SDK, structured output, dictionary check) |
+| `js/speech/apatani_tts.js` | Apatani voice from native recordings |
+| `js/speech/apatani_stt.js` | Apatani phone recogniser + dictionary matching |
+| `js/speech/browser_speech.js` | Browser voices, speech recognition, Whisper fallback |
+| `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook) |
+| `tools/` | Scripts that regenerate the data files |
+| `reports/` | Research report on Apatani and on the approach taken here |
+
+## Sources
+
+See [ATTRIBUTION.md](ATTRIBUTION.md). The *Tanw Aguñ* data is CC BY 4.0. The DAL data is included for private and educational, non-commercial use only, which is how this site is offered. Anyone reusing this repository for something else should remove `js/data/dal.js` or get permission from the Apatani Language Society.
+
+## Deploying to GitHub Pages
+
+Push this folder to a repository, then go to **Settings → Pages → Deploy from a branch** and pick `main` / root.

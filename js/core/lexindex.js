@@ -1,0 +1,242 @@
+// Lexicon indexes shared by both translation directions.
+//   ApataniLex.en(lemma, pos)   English word  -> ranked Apatani candidates
+//   ApataniLex.ap(word)         Apatani word  -> matching entries (any spelling, tone-insensitive)
+//   ApataniLex.loose(word)      spelling-insensitive key (ALDC, DAL/community, with or without tones)
+// Data: window.APATANI_LEXICON (Tanw Aguñ, CC BY 4.0) and, when loaded, window.APATANI_DAL.
+(function (root) {
+  "use strict";
+
+  const TA = root.APATANI_LEXICON || [];
+
+  // ------------------------------------------------------------------ spelling keys
+  function nfc(s) { return String(s || "").normalize("NFC"); }
+
+  /** Lower-case, tone marks removed, ñ kept, apostrophes unified. */
+  function toneKey(s) {
+    s = nfc(s).toLowerCase().replace(/[’‘`ʼ]/g, "'").replace(/ñ/g, "\u0000");
+    s = s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return s.replace(/\u0000/g, "ñ").normalize("NFC").trim();
+  }
+
+  /** Spelling-, tone-, length- and glottal-insensitive key. ALDC and DAL spellings meet here. */
+  function loose(s) {
+    s = toneKey(s).replace(/'/g, "").replace(/ʔ/g, "");
+    s = s.replace(/kh/g, "x").replace(/ch/g, "c").replace(/ly/g, "f").replace(/ny/g, "z")
+      .replace(/ñ/g, "n").replace(/ng/g, "q").replace(/ii/g, "w").replace(/v/g, "e")
+      .replace(/ə/g, "e").replace(/ɨ/g, "w").replace(/ŋ/g, "q").replace(/ɲ/g, "z");
+    return s.replace(/([a-z])\1+/g, "$1");
+  }
+
+  /** Community/DAL spelling -> ALDC spelling (best guess, no tones or glottal stops). */
+  function communityToAldc(s) {
+    return toneKey(s)
+      .replace(/kh/g, "x").replace(/ch/g, "c").replace(/ly/g, "f").replace(/ny/g, "z")
+      .replace(/ng/g, "q").replace(/ii/g, "w").replace(/n(?=$|[^aeiouwvy])/g, "ñ");
+  }
+
+  // ------------------------------------------------------------------ entries
+  // Every entry gets: a (ALDC form), e (gloss), p (pos), src ("TA" | "DAL"), plus the original record.
+  const entries = TA.map((e, i) => ({ id: "ta" + i, a: e.a, e: e.e, p: normPos(e.p), src: "TA", f: e.f || 0, au: e.au, ipa: e.i, rec: e }));
+
+  function normPos(p) {
+    p = String(p || "").toLowerCase();
+    if (p.startsWith("vr") || p.startsWith("v")) return "v";
+    if (p.startsWith("n")) return p.startsWith("num") ? "num" : "n";
+    if (p.startsWith("adj")) return "adj";
+    if (p.startsWith("adv")) return "adv";
+    if (p.startsWith("pron") || p.startsWith("dem")) return "pron";
+    if (p.startsWith("cop")) return "v";
+    return p.replace(/\.$/, "") || "?";
+  }
+
+  function addDal() {
+    const D = root.APATANI_DAL;
+    if (!D || !Array.isArray(D.entries)) return 0;
+    let n = 0;
+    D.entries.forEach((d, i) => {
+      if (!d || !d.h || !d.e) return;
+      const a = d.m || communityToAldc(d.h);
+      entries.push({ id: "dal" + i, a, dal: d.h, e: d.e, p: normPos(d.p), src: "DAL", f: 0, rec: d });
+      n++;
+    });
+    return n;
+  }
+  const dalCount = addDal();
+
+  // ------------------------------------------------------------------ English index
+  const BAD_SENSE = /\b(variety|kind|type|species|sort|breed|genus|clan) of\b|\bterm of (address|reference)\b|\bname of\b|\bmythical\b|\britual\b|\bdeity\b|\bsacrific/;
+  const EN = new Map();
+
+  function addKey(key, rec) {
+    if (!key) return;
+    let list = EN.get(key);
+    if (!list) EN.set(key, (list = []));
+    list.push(rec);
+  }
+
+  function splitSenses(gloss) {
+    return String(gloss || "").split(/\s*[;|]\s*/).map((s) => s.trim()).filter(Boolean);
+  }
+
+  function cleanSense(s) {
+    const qual = /\(|\besp\.|,\s*(of|for|as|in|by|with|esp)\b/.test(s);
+    let t = s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " ");
+    t = t.replace(/,.*$/, "").replace(/\s+/g, " ").trim();
+    t = t.replace(/^(to|a|an|the)\s+/, "").replace(/^(be|become)\s+(?=[a-z]+$)/, "");
+    t = t.replace(/[.!?:"']+$/g, "").trim();
+    return { t, qual };
+  }
+
+  entries.forEach((e) => {
+    const senses = splitSenses(e.e);
+    senses.forEach((raw, k) => {
+      const { t, qual } = cleanSense(raw);
+      if (!t) return;
+      const words = t.split(" ");
+      const bad = BAD_SENSE.test(raw.toLowerCase());
+      let base = 10 - Math.min(k, 6) * 1.2 - (qual ? 2.5 : 0) - (bad ? 6 : 0) - (senses.length > 6 ? 1 : 0);
+      if (e.src === "DAL") base -= 1.5;
+      if (words.length <= 4) addKey(t, { e, s: base - (words.length - 1) * 1.5, sense: raw, exact: true });
+      // also reachable from the head word of a short phrase ("cooked rice" -> rice)
+      if (words.length >= 2 && words.length <= 3) {
+        const head = e.p === "v" ? words[0] : words[words.length - 1];
+        if (head.length > 2) addKey(head, { e, s: base - 5, sense: raw, exact: false });
+      }
+    });
+  });
+
+  // Curated choices for very common words where automatic ranking is unreliable.
+  // Each is an attested Tanw Aguñ headword whose use for this sense is confirmed by
+  // DAL or Post & Kanno example sentences (spelling there in brackets).
+  const PREFER = {
+    "come|v": "áa",          // DAL: Mo amane 'he didn't come'; TA: áato, áakuñto
+    "arrive|v": "áa",
+    "go|v": "iñ",            // DAL: Ngo Ziro ho indu
+    "eat|v": "dw",           // DAL: apin diidu
+    "give|v": "bi",          // DAL: ngiimi bipe
+    "see|v": "ka",           // DAL: kapa, kakinto
+    "look|v": "ka",
+    "speak|v": "lu", "say|v": "lu", "talk|v": "lu", // DAL: Mo lune 'he spoke'
+    "do|v": "mw",            // DAL: No nii miidu?
+    "sit|v": "dùu", "live|v": "dùu", "stay|v": "dùu", // DAL: Mo lemba ho dudu; Tara ... dukindo
+    "sleep|v": "imi",        // DAL: Ngo imitalyi
+    "read|v": "puri", "study|v": "puri", // DAL: Nii kheta mi no puridu?
+    "write|v": "ke",         // DAL: Taki sii kebiinenii
+    "know|v": "ciñ",
+    "buy|v": "rww",          // DAL: riichi
+    "drink|v": "tañ",
+    "water|n": "yasi",
+    "rice|n": "apiñ", "food|n": "apiñ", "meal|n": "apiñ", // DAL: apin diidu 'eat (a meal)'
+    "good|adj": "aya", "fine|adj": "aya", "well|adj": "aya", // DAL: No ayasiido lo?
+    "big|adj": "káhè", "large|adj": "káhè",
+    "money|n": "twko",
+    "house|n": "ude", "home|n": "ude",
+    "child|n": "hime", "kid|n": "hime", // DAL: Hime atan 'children'
+    "son|n": "oho", "friend|n": "ajiñ", "dog|n": "akì",
+    "mother|n": "anẁ", "father|n": "abba",   // TA terms of reference (ama/ane are terms of address)
+    "woman|n": "zimw", "girl|n": "zimw",  // DAL nyimii 'female human individual; girl; woman' (TA zimuñ = young woman)
+    "boy|n": "hime",         // DAL: hime 'kid; child (normally boy)'
+    "name|n": "armyañ",
+    "book|n": "xeta'"
+  };
+
+  const PREFER_BONUS = 25;
+
+  function posOk(want, have) {
+    if (!want) return 0;
+    if (want === have) return 4;
+    if (want === "adj" && have === "v") return 0;   // Apatani adjectives behave like stative verbs
+    if (want === "adv" && have === "adj") return 0;
+    return -3;
+  }
+
+  /** Ranked Apatani candidates for an English lemma. pos: "n" | "v" | "adj" | "adv" | null. */
+  function en(lemma, pos) {
+    const key = String(lemma || "").toLowerCase().trim();
+    const list = EN.get(key) || [];
+    const pref = PREFER[key + "|" + pos];
+    const out = list.map((r) => {
+      let score = r.s + posOk(pos, r.e.p) + Math.log2(1 + (r.e.f || 0)) * 0.6 + (r.e.au ? 0.3 : 0);
+      if (pref && r.e.a === pref) score += PREFER_BONUS + (r.e.src === "TA" ? 1 : 0);
+      return { a: r.e.a, entry: r.e, sense: r.sense, score, exact: r.exact, src: r.e.src };
+    });
+    // a curated form that only exists as a sub-sense still wins
+    if (pref && !out.some((c) => c.a === pref && c.src === "TA")) {
+      const e = entries.find((x) => x.a === pref && x.src === "TA");
+      if (e) out.push({ a: e.a, entry: e, sense: e.e, score: PREFER_BONUS + 20, exact: true, src: "TA" });
+    }
+    out.sort((x, y) => y.score - x.score);
+    const seen = new Set();
+    return out.filter((c) => (seen.has(c.a) ? false : seen.add(c.a)));
+  }
+
+  function best(lemma, pos) {
+    const c = en(lemma, pos);
+    if (!c.length) return null;
+    const top = c[0];
+    if (top.score < 2) return null; // only weak, qualified matches
+    if (pos && top.entry.p !== pos && !(pos === "adj" && top.entry.p === "v") && !(pos === "adv" && top.entry.p === "adj")) {
+      // wrong part of speech: accept only if nothing better exists and the match is exact
+      if (!top.exact) return null;
+    }
+    return top;
+  }
+
+  // ------------------------------------------------------------------ Apatani index
+  const AP_EXACT = new Map();
+  const AP_LOOSE = new Map();
+  function addAp(map, key, e) {
+    if (!key) return;
+    let l = map.get(key);
+    if (!l) map.set(key, (l = []));
+    l.push(e);
+  }
+  entries.forEach((e) => {
+    addAp(AP_EXACT, toneKey(e.a), e);
+    addAp(AP_LOOSE, loose(e.a), e);
+    if (e.dal) addAp(AP_LOOSE, loose(e.dal), e);
+    (e.rec && e.rec.var || []).forEach((v) => addAp(AP_LOOSE, loose(v), e));
+  });
+
+  /** Entries for an Apatani word in any spelling; exact (tone-insensitive) matches first. */
+  function ap(word) {
+    const ex = AP_EXACT.get(toneKey(word)) || [];
+    const lo = AP_LOOSE.get(loose(word)) || [];
+    const seen = new Set();
+    return ex.concat(lo).filter((e) => (seen.has(e.id) ? false : seen.add(e.id)));
+  }
+
+  function hasAp(word) { return AP_LOOSE.has(loose(word)); }
+
+  /** Short English gloss for display: first sense, cleaned. */
+  function shortGloss(e, depth) {
+    const xref = String(e.e || "").match(/^\s*(?:var\.|see|syn\.|cf\.)\s*_?([^\s;,.]+)/i);
+    if (xref && (depth || 0) < 2) {
+      const t = (AP_EXACT.get(toneKey(xref[1])) || AP_LOOSE.get(loose(xref[1])) || []).find((x) => x !== e);
+      if (t) return shortGloss(t, (depth || 0) + 1);
+    }
+    const s = splitSenses(e.e)[0] || e.e;
+    return s.replace(/\([^)]*\)/g, "").replace(/\b(?:var|syn|see|cf)\.\s*\S+/gi, "").replace(/\s+/g, " ").trim();
+  }
+
+  /** Did-you-mean suggestions for an English word nobody indexed. */
+  function suggestEn(word, n) {
+    const w = String(word || "").toLowerCase();
+    if (w.length < 3) return [];
+    const out = [];
+    for (const [k, list] of EN) {
+      if (k.length < 3 || !list.length) continue;
+      if (k.startsWith(w.slice(0, Math.max(3, w.length - 2))) || w.startsWith(k.slice(0, Math.max(3, k.length - 1)))) {
+        const top = list.slice().sort((x, y) => y.s - x.s)[0];
+        out.push({ en: k, a: top.e.a });
+      }
+      if (out.length >= (n || 4)) break;
+    }
+    return out;
+  }
+
+  root.ApataniLex = {
+    entries, dalCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, suggestEn, PREFER,
+    stats: () => ({ ta: TA.length, dal: dalCount, englishKeys: EN.size })
+  };
+})(typeof window !== "undefined" ? window : globalThis);
