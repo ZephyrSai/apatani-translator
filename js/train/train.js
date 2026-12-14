@@ -583,8 +583,7 @@
       f.action = CFG.formsubmit;
       f.method = "POST";
       f.enctype = "multipart/form-data";
-      f.target = "_blank";
-      f.hidden = true;
+      f.hidden = true;            // same tab: a new tab can be blocked, and then nothing would be sent
       const add = (n, v) => { const i = document.createElement("input"); i.type = "hidden"; i.name = n; i.value = v; f.appendChild(i); };
       add("_subject", subject());
       add("_template", "table");
@@ -599,10 +598,13 @@
       dt.items.add(new File([pkg.blob], pkg.name, { type: "application/zip" }));
       fi.files = dt.files;
       f.appendChild(fi);
+      // Marked as sent only when FormSubmit brings the speaker back to …#train-sent.
+      const d = pkg.data;
+      st.pendingSend = { at: now(), sentences: d.sentences.map((x) => x.id), words: d.words.map((x) => x.id), own: d.own.map((x) => x.id) };
+      save();
       document.body.appendChild(f);
+      toast("Sending… If a page asks, tick “I'm not a robot”.");
       f.submit();
-      setTimeout(() => f.remove(), 2000);
-      afterSend("Sending in a new tab. If it asks, tick “I'm not a robot”.");
     });
     function afterSend(msg) {
       toast(msg);
@@ -628,7 +630,20 @@
       toast("Deleted from this device.");
     }
   });
-  if (location.hash === "#train-sent") toast("Sent. Thank you for helping!");
+  // Back from FormSubmit: the send went through, so mark what it carried as sent.
+  if (location.hash === "#train-sent") {
+    const ps = st.pendingSend;
+    if (ps) {
+      ps.sentences.forEach((id) => { if (st.sentences[id]) st.sentences[id].sentAt = ps.at; });
+      ps.words.forEach((id) => { if (st.words[id]) st.words[id].sentAt = ps.at; });
+      ps.own.forEach((id) => { const x = st.own.find((y) => y.id === id); if (x) x.sentAt = ps.at; });
+      st.lastSent = ps.at;
+      delete st.pendingSend;
+      save();
+    }
+    history.replaceState(null, "", location.pathname + location.search + "#train");
+    setTimeout(() => toast("Sent. Thank you for helping!"), 300);
+  }
   window.ApataniTrain = { render: () => render(), buildPackage, state: () => st };
   render();
 })();
