@@ -1038,3 +1038,14 @@ code {
 .sm-en { font-size: 0.85rem; color: var(--text-muted); }
 .sm-src { font-size: 0.7rem; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 .sm-foot { margin: 6px 6px 2px; font-size: 0.75rem; color: var(--text-muted); }
+
+/* Page language: English / हिंदी */
+.header-controls { flex-wrap: wrap; }
+.ui-lang .seg-btn[lang="hi"] { font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal", var(--font-sans); font-size: 0.85rem; }
+/* Devanagari falls back letter by letter to the system font; a little more line height suits it */
+html:lang(hi) body { line-height: 1.6; }
+.tr-mean-en { color: var(--text-muted); font-size: 0.85em; }
+@media (max-width: 520px) {
+  .header-controls { gap: 6px; }
+  .header-controls .seg-btn { padding: 5px 8px; }
+}

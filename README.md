@@ -28,6 +28,7 @@ A static web app that translates between **Apatani** (*Tanw Aguñ*, a Tani langu
 - **Optional AI mode (bring your own key).** With an Anthropic API key, Claude (`claude-opus-5-5`) checks each sentence against the dictionary entries, example sentences and the rule engine's draft. Every Apatani word it returns is checked against the dictionaries. The key is stored only in your browser and is sent only to `api.anthropic.com`.
 - **Dictionary, phrasebook and grammar tables.** 12,882 entries from two dictionaries, searchable in English or Apatani. Spelling can be shown in ALDC script, everyday spelling, or both.
 - **Help train.** A guided tab for Apatani speakers (direct link: `…/#train`). Speakers translate sets of English and Hindi sentences into Apatani, record themselves reading them, and record words the voice has no recording for. Only after a speaker has written their own version does the app show its translation, for them to rate. Nothing leaves the device until the speaker sends it as one ZIP file, by the phone's share menu (email, WhatsApp), as a download plus an email draft, or, if configured, directly through FormSubmit. See [Collecting contributions](#collecting-contributions).
+- **Hindi page (हिंदी).** A switch in the header shows the page in English or Hindi, for speakers who read Hindi but not English. Everything a speaker uses is translated: Help train (including the consent text, the sentence sets and the meanings of the words to record), the translator's controls, the tabs and the notices. In Hindi, each sentence to translate is shown in Hindi first, and the translator defaults to Hindi ⇄ Apatani. The grammar notes, settings and licence texts stay in English, and so do the dictionary's meanings, which come from English dictionaries. A link with `?ui=hi` opens the page in Hindi. The Hindi text is in `js/i18n/hi.js`.
 - **Your corrections.** Fix a translation once and the app reuses your version from then on. History, saved phrases and corrections stay in `localStorage`, and you can export or import them as JSON.
 
 ## Run it locally
@@ -55,7 +56,7 @@ measures what context adds, leaving each dictionary example out of the context d
 ## Collecting contributions
 
 1. Put the address that should receive contributions in `js/train/config.js` (`email`). For one-click sending without the share menu, also set `formsubmit` to `https://formsubmit.co/<address>`. FormSubmit emails a confirmation link on the first submission, then a random-string address to use in place of the plain one. It keeps reCAPTCHA on and accepts files up to 10 MB.
-2. Share the link `https://zephyrsai.github.io/apatani-translator/#train`.
+2. Share the link `https://zephyrsai.github.io/apatani-translator/#train`, or `https://zephyrsai.github.io/apatani-translator/?ui=hi#train` for speakers who read Hindi.
 3. Import what arrives:
 
    ```bash
@@ -89,6 +90,7 @@ The sentence sets are in `js/train/prompts.js`. The word list (`js/train/words.j
 | `js/speech/browser_speech.js` | Browser voices, speech recognition, Whisper fallback |
 | `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook), `approx.js` (nearest dictionary words, built from WordNet by `tools/build_approx.py`), `context.js` (example sentences reduced to the words around each entry, `tools/build_context.cjs`), `semclass.js` (WordNet word classes, `tools/build_semclass.py`) |
 | `js/train/` | The Help train tab: sentence sets, word list, recorder, ZIP packaging, sending |
+| `js/i18n/ui.js`, `js/i18n/hi.js` | The English / हिंदी switch and the Hindi text of the page |
 | `tools/` | Scripts that regenerate the data files |
 | `reports/` | Research report on Apatani and on the approach taken here |
 

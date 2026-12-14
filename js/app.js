@@ -3,6 +3,10 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  // page language (js/i18n/ui.js); Hindi strings live in js/i18n/hi.js
+  const UI = window.ApataniUI || { t: (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)) : s), lang: () => "en" };
+  const t = UI.t;
+  const langName = (l) => (l.code === "en" || l.code === "hi" ? t(l.name) : UI.lang() === "hi" ? l.native : l.name);
   const S = window.ApataniStorage, L = window.ApataniLex, O = window.ApataniOrthography;
   const LANGS = window.ApataniLangs, G = window.APATANI_GRAMMAR || {};
   let prefs = S.getPrefs();
@@ -63,11 +67,11 @@
 
   // ---------- language bar ----------
   function langSelect() {
-    const groups = LANGS.groups().map((g) => `<optgroup label="${esc(g)}">` + LANGS.list.filter((l) => l.group === g)
-      .map((l) => `<option value="${l.code}"${l.code === prefs.otherLang ? " selected" : ""}>${esc(l.name)}${l.native !== l.name ? " · " + esc(l.native) : ""}</option>`).join("") + "</optgroup>").join("");
-    return `<select id="lang-select" aria-label="Language">${groups}</select>`;
+    const groups = LANGS.groups().map((g) => `<optgroup label="${esc(t(g))}">` + LANGS.list.filter((l) => l.group === g)
+      .map((l) => `<option value="${l.code}"${l.code === prefs.otherLang ? " selected" : ""}>${UI.lang() === "hi" ? esc(langName(l)) : esc(l.name) + (l.native !== l.name ? " · " + esc(l.native) : "")}</option>`).join("") + "</optgroup>").join("");
+    return `<select id="lang-select" aria-label="${esc(t("Language"))}">${groups}</select>`;
   }
-  const apPill = `<span class="lang-fixed">Apatani <small>Tanw Aguñ</small></span>`;
+  const apPill = () => `<span class="lang-fixed">${t("Apatani")} <small>Tanw Aguñ</small></span>`;
 
   const EXAMPLES = {
     en: ["How are you?", "I eat rice today.", "I will go to Ziro tomorrow.", "Where do you live?", "The children are playing in the field.", "If it rains, we will stay at home.", "The woman who sells vegetables is my aunt.", "Please give me some water."],
@@ -77,19 +81,19 @@
 
   function renderLangBar() {
     const lang = otherLang();
-    $("lang-left").innerHTML = prefs.toApatani ? langSelect() : apPill;
-    $("lang-right").innerHTML = prefs.toApatani ? apPill : langSelect();
+    $("lang-left").innerHTML = prefs.toApatani ? langSelect() : apPill();
+    $("lang-right").innerHTML = prefs.toApatani ? apPill() : langSelect();
     $("lang-select").addEventListener("change", (e) => { prefs = S.savePrefs({ otherLang: e.target.value }); renderLangBar(); });
     const input = $("src-input");
-    $("src-pill").textContent = srcIsAp() ? "Apatani" : lang.name;
-    $("out-pill").textContent = srcIsAp() ? lang.name : "Apatani (Tanw Aguñ)";
-    $("src-hint").textContent = srcIsAp() ? "ALDC or everyday spelling" : (lang.code === "en" ? "Words, questions or whole sentences" : "Translated to English first, then to Apatani");
+    $("src-pill").textContent = srcIsAp() ? t("Apatani") : langName(lang);
+    $("out-pill").textContent = srcIsAp() ? langName(lang) : t("Apatani (Tanw Aguñ)");
+    $("src-hint").textContent = srcIsAp() ? t("ALDC or everyday spelling") : (lang.code === "en" ? t("Words, questions or whole sentences") : t("Translated to English first, then to Apatani"));
     input.setAttribute("dir", !srcIsAp() && lang.dir === "rtl" ? "rtl" : "ltr");
-    input.placeholder = srcIsAp() ? "Type Apatani, e.g. No aya swdo lo?" : (lang.code === "en" ? "Type English, e.g. I will go to Ziro tomorrow." : "Type " + lang.name + "…");
+    input.placeholder = srcIsAp() ? t("Type Apatani, e.g. No aya swdo lo?") : (lang.code === "en" ? t("Type English, e.g. I will go to Ziro tomorrow.") : t("Type {lang}…", { lang: langName(lang) }));
     const ex = srcIsAp() ? EXAMPLES.apt : (EXAMPLES[lang.code] || (lang.code === "en" ? EXAMPLES.en : []));
-    $("example-chips").innerHTML = ex.length ? `<span class="chips-label">Try:</span>` + ex.map((x) => `<button type="button" class="chip" data-example="${esc(x)}">${esc(srcIsAp() ? apSpell(x) : x)}</button>`).join("") : "";
+    $("example-chips").innerHTML = ex.length ? `<span class="chips-label">${t("Try:")}</span>` + ex.map((x) => `<button type="button" class="chip" data-example="${esc(x)}">${esc(srcIsAp() ? apSpell(x) : x)}</button>`).join("") : "";
     $("ai-badge").hidden = !window.ApataniAI.isEnabled();
-    $("mic-btn").title = srcIsAp() ? "Speak Apatani (on-device recogniser, suggestions to pick from)" : "Speak " + lang.name;
+    $("mic-btn").title = srcIsAp() ? t("Speak Apatani (on-device recogniser, suggestions to pick from)") : t("Speak {lang}", { lang: langName(lang) });
   }
   $("example-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { $("src-input").value = b.dataset.example; translate(); } });
   $("swap-btn").addEventListener("click", () => {
@@ -104,17 +108,17 @@
     busy = on;
     const b = $("translate-btn");
     b.disabled = on;
-    b.innerHTML = on ? esc(label || "Translating…") : "Translate <kbd>⌘↵</kbd>";
+    b.innerHTML = on ? esc(label || t("Translating…")) : `${esc(t("Translate"))} <kbd>⌘↵</kbd>`;
   }
   function progressMsg(p) {
     if (!p) return;
-    const what = p.engine === "chrome" ? "browser language pack" : "model";
+    const what = t(p.engine === "chrome" ? "browser language pack" : "model");
     const pct = p.fraction ? Math.round(p.fraction * 100) + "%" : "";
-    setBusy(true, `Downloading ${what} ${pct}${p.totalMB ? " of " + Math.round(p.totalMB) + " MB" : ""}…`);
+    setBusy(true, t("Downloading {what} {pct}{of}…", { what, pct, of: p.totalMB ? t(" of {mb} MB", { mb: Math.round(p.totalMB) }) : "" }));
   }
   function clearOutput() {
     last = null;
-    $("output-area").innerHTML = `<p class="placeholder-msg">The translation appears here, with a word-by-word breakdown showing where each word came from.</p>`;
+    $("output-area").innerHTML = `<p class="placeholder-msg">${t("The translation appears here, with a word-by-word breakdown showing where each word came from.")}</p>`;
     ["gloss-panel", "ai-panel", "engine-badge"].forEach((id) => ($(id).hidden = true));
     ["speak-btn", "wav-btn", "copy-btn", "fav-btn"].forEach((id) => ($(id).disabled = true));
     $("voice-note").textContent = "";
@@ -139,7 +143,7 @@
         const rule = english ? window.ApataniEn2Ap.translate(english) : null;
         let aiRes = null, aiErr = null;
         if (ai) {
-          setBusy(true, "Asking Claude…");
+          setBusy(true, t("Asking Claude…"));
           try { aiRes = await window.ApataniAI.translate({ direction: "en2ap", text, sourceLang: lang.code, pivotEnglish: english, draft: rule }); }
           catch (e) { aiErr = e.message; }
         }
@@ -149,14 +153,14 @@
         const rule = window.ApataniAp2En.translate(text);
         let aiRes = null, aiErr = null;
         if (ai) {
-          setBusy(true, "Asking Claude…");
+          setBusy(true, t("Asking Claude…"));
           try { aiRes = await window.ApataniAI.translate({ direction: "ap2en", text, draft: rule }); }
           catch (e) { aiErr = e.message; }
         }
         const english = aiRes ? aiRes.translation : rule.text;
         let out = english, pivot = null;
         if (lang.code !== "en") {
-          setBusy(true, "Translating to " + lang.name + "…");
+          setBusy(true, t("Translating to {lang}…", { lang: langName(lang) }));
           try { pivot = await window.ApataniPivot.translate(english, "en", lang.code, { onProgress: progressMsg }); out = pivot.text; notes.push(pivot.note); }
           catch (e) { notes.push(e.message); out = null; }
         }
@@ -188,7 +192,7 @@
 
   function approxNote(rule) {
     const n = (rule && rule.approx || []).length;
-    return n ? ` · ${n} by nearest word (≈)` : "";
+    return n ? t(" · {n} by nearest word (≈)", { n }) : "";
   }
 
   function renderOutput(r) {
@@ -197,19 +201,19 @@
     if (r.toApatani) {
       html += `<div class="out-main">${apSentenceHTML(r.ap)}</div>`;
       if (prefs.orthography === "both" && everyday(r.ap) !== r.ap) html += `<div class="out-alt">${esc(everyday(r.ap))}</div>`;
-      if (r.lang !== "en" && r.english) html += `<div class="out-pivot"><span>Via English</span> ${esc(r.english)}</div>`;
-      if (r.rule && !r.ai) html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of words found in the dictionaries${approxNote(r.rule)}</div>`;
+      if (r.lang !== "en" && r.english) html += `<div class="out-pivot"><span>${t("Via English")}</span> ${esc(r.english)}</div>`;
+      if (r.rule && !r.ai) html += `<div class="out-meta">${t("{pct} of words found in the dictionaries", { pct: fmtPct(r.rule.coverage) })}${approxNote(r.rule)}</div>`;
     } else {
       html += `<div class="out-main"${lang && lang.dir === "rtl" && !r.outIsEnglish ? ' dir="rtl"' : ""}>${esc(r.out)}</div>`;
-      if (r.lang !== "en") html += `<div class="out-pivot"><span>English</span> ${esc(r.english)}</div>`;
+      if (r.lang !== "en") html += `<div class="out-pivot"><span>${t("English")}</span> ${esc(r.english)}</div>`;
       const gl = (r.rule.sentences || []).map((s) => s.gloss).filter(Boolean).join("  ·  ");
-      if (gl) html += `<div class="out-gloss"><span>Literally</span> ${esc(gl)}</div>`;
-      html += `<div class="out-meta">${fmtPct(r.rule.coverage)} of Apatani words recognised${approxNote(r.rule)}</div>`;
+      if (gl) html += `<div class="out-gloss"><span>${t("Literally")}</span> ${esc(gl)}</div>`;
+      html += `<div class="out-meta">${t("{pct} of Apatani words recognised", { pct: fmtPct(r.rule.coverage) })}${approxNote(r.rule)}</div>`;
     }
     $("output-area").innerHTML = html;
     const badge = $("engine-badge");
     badge.hidden = false;
-    badge.textContent = r.ai ? "AI · checked against dictionary" : (r.rule && r.rule.sentences && r.rule.sentences.every((s) => s.memory) ? "From the dictionaries' examples" : "Dictionary engine");
+    badge.textContent = t(r.ai ? "AI · checked against dictionary" : (r.rule && r.rule.sentences && r.rule.sentences.every((s) => s.memory) ? "From the dictionaries' examples" : "Dictionary engine"));
     ["speak-btn", "copy-btn", "fav-btn"].forEach((id) => ($(id).disabled = false));
     $("wav-btn").disabled = !r.toApatani;
     $("fav-btn").textContent = S.isFavorite(r.ap, r.toApatani ? r.src : r.english) ? "★" : "☆";
@@ -240,12 +244,12 @@
     glossWords = words; glossDir = r.toApatani ? "en" : "ap";
     $("gloss-chips").innerHTML = words.map((w, i) => {
       const src = w.approx ? "approx" : w.inferred ? "inferred" : (w.src || "unknown");
-      const title = [SRC_LABEL[src] || src, w.approx && w.src ? "from " + (SRC_LABEL[w.src] || w.src) : "", w.note, w.ctx ? "Context: " + w.ctx : ""].filter(Boolean).join(" — ");
+      const title = [t(SRC_LABEL[src] || src), w.approx && w.src ? t("from {src}", { src: t(SRC_LABEL[w.src] || w.src) }) : "", w.note, w.ctx ? t("Context: {why}", { why: w.ctx }) : ""].filter(Boolean).join(" — ");
       const au = w.au || (window.ApataniVoice && window.ApataniVoice.clipFor(w.ap));
       const chip = `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}${w.ctxChanged ? " g-ctx" : ""}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
-        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}${w.ctxChanged ? ` <b class="g-ctxmark" title="Meaning chosen from the rest of the sentence">◆</b>` : ""}</span></button>`;
+        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}${w.ctxChanged ? ` <b class="g-ctxmark" title="${esc(t("Meaning chosen from the rest of the sentence"))}">◆</b>` : ""}</span></button>`;
       const many = w.choices && w.choices.length > 1;
-      return many ? `<span class="gwrap">${chip}<button type="button" class="g-more" data-more="${i}" aria-haspopup="true" aria-label="Other meanings of ${esc(w.ap)}" title="Other meanings">▾</button></span>` : chip;
+      return many ? `<span class="gwrap">${chip}<button type="button" class="g-more" data-more="${i}" aria-haspopup="true" aria-label="${esc(t("Other meanings of {w}", { w: w.ap }))}" title="${esc(t("Other meanings"))}">▾</button></span>` : chip;
     }).join("");
     const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])];
     $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
@@ -273,11 +277,11 @@
     const en = glossDir === "en";
     const cur = en ? w.choices[0] : w.choices.find((c) => w.entry && c.a === w.entry.a && c.e === w.entry.e) || w.choices[0];
     senseMenu.innerHTML = `
-      <p class="sm-head">${en ? `Apatani words for “${esc(w.lemma || w.en)}”` : `Meanings of <b>${esc(apSpell(w.ap))}</b>`}</p>
-      ${w.ctx ? `<p class="sm-why">Chosen because: ${esc(w.ctx)}</p>` : ""}
+      <p class="sm-head">${en ? esc(t("Apatani words for “{w}”", { w: w.lemma || w.en })) : t("Meanings of <b>{w}</b>", { w: esc(apSpell(w.ap)) })}</p>
+      ${w.ctx ? `<p class="sm-why">${esc(t("Chosen because: {why}", { why: w.ctx }))}</p>` : ""}
       ${w.choices.map((c, k) => `<button type="button" class="sm-opt${c === cur ? " current" : ""}" data-k="${k}" role="menuitem">
         <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(en ? c.sense : c.gloss)}</span>${c.src === "DAL" ? `<span class="sm-src">DAL</span>` : ""}</button>`).join("")}
-      <p class="sm-foot">Your pick is remembered with the other words in this sentence.</p>`;
+      <p class="sm-foot">${t("Your pick is remembered with the other words in this sentence.")}</p>`;
     const rct = btn.getBoundingClientRect();
     senseMenu.hidden = false;
     const left = Math.min(window.scrollX + rct.left, window.scrollX + document.documentElement.clientWidth - senseMenu.offsetWidth - 8);
@@ -293,7 +297,7 @@
         : X.words(others.map((x) => x.en || "").join(" ")).concat(others.map((x) => x.key).filter(Boolean));
       X.remember(glossDir, en ? X.stem(w.lemma || w.en) : w.key, { a: c.a, e: c.e }, ctxWords);
       closeSenseMenu();
-      toast(`Using “${apSpell(c.a)}” = ${en ? c.sense : c.gloss}. Remembered for sentences like this.`);
+      toast(t("Using “{a}” = {m}. Remembered for sentences like this.", { a: apSpell(c.a), m: en ? c.sense : c.gloss }));
       translate();
     };
     const first = senseMenu.querySelector(".sm-opt"); if (first) first.focus();
@@ -306,7 +310,7 @@
     S.addCorrection($("correct-en").value, $("correct-ap").value);
     window.ApataniEn2Ap.resetMemory && window.ApataniEn2Ap.resetMemory();
     window.ApataniAp2En.resetMemory && window.ApataniAp2En.resetMemory();
-    toast("Correction saved. It will be used next time.");
+    toast(t("Correction saved. It will be used next time."));
     renderSaved();
   });
 
@@ -314,13 +318,13 @@
   $("copy-btn").addEventListener("click", async () => {
     if (!last) return;
     const t = last.toApatani ? apSpell(last.ap) : last.out;
-    try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { toast("Copy failed: " + e.message); }
+    try { await navigator.clipboard.writeText(t); toast(UI.t("Copied")); } catch (e) { toast(UI.t("Copy failed: {e}", { e: e.message })); }
   });
   $("fav-btn").addEventListener("click", () => {
     if (!last) return;
     const on = S.toggleFavorite({ ap: last.ap, en: last.toApatani ? last.src : last.english });
     $("fav-btn").textContent = on ? "★" : "☆";
-    toast(on ? "Saved" : "Removed from saved");
+    toast(on ? t("Saved") : t("Removed from saved"));
     renderSaved();
   });
 
@@ -334,16 +338,16 @@
     if (!last) { n.textContent = ""; return; }
     if (last.toApatani) {
       const c = window.ApataniVoice.coverage(last.ap);
-      n.textContent = `Native speaker: ${c.recorded} of ${c.words} words recorded whole` + (c.joined ? `, ${c.joined} joined from parts` : "") + (c.synthetic ? `, ${c.synthetic} synthetic` : "");
+      n.textContent = t("Native speaker: {r} of {w} words recorded whole", { r: c.recorded, w: c.words }) + (c.joined ? t(", {n} joined from parts", { n: c.joined }) : "") + (c.synthetic ? t(", {n} synthetic", { n: c.synthetic }) : "");
     } else {
       const lang = LANGS.get(last.outIsEnglish ? "en" : last.lang);
       const v = await window.ApataniSpeech.voiceFor(lang.bcp);
-      n.textContent = v ? "Voice: " + v.name : `No ${lang.name} voice on this device`;
+      n.textContent = v ? t("Voice: {name}", { name: v.name }) : t("No {lang} voice on this device", { lang: langName(lang) });
     }
   }
 
   let speaking = false;
-  function setSpeaking(on) { speaking = on; $("speak-label").textContent = on ? "Stop" : "Listen"; $("speak-btn").querySelector(".speak-icon").textContent = on ? "■" : "▶"; }
+  function setSpeaking(on) { speaking = on; $("speak-label").textContent = on ? t("Stop") : t("Listen"); $("speak-btn").querySelector(".speak-icon").textContent = on ? "■" : "▶"; }
   $("speak-btn").addEventListener("click", async () => {
     if (!last) return;
     if (speaking) { window.ApataniVoice.stop(); window.ApataniSpeech.stopSpeaking(); setSpeaking(false); return; }
@@ -382,15 +386,15 @@
 
   function offlineConsent(what, size, onYes) {
     micPanel.hidden = false;
-    micPanel.innerHTML = `<p>${esc(what)} needs a one-time download of about ${esc(size)}, which then runs on this device and is cached.</p>
-      <div class="row"><button type="button" class="primary-btn" id="mic-consent">Download and continue</button><button type="button" class="text-btn" id="mic-cancel">Cancel</button></div>`;
+    micPanel.innerHTML = `<p>${esc(t("{what} needs a one-time download of about {size}, which then runs on this device and is cached.", { what: t(what), size }))}</p>
+      <div class="row"><button type="button" class="primary-btn" id="mic-consent">${t("Download and continue")}</button><button type="button" class="text-btn" id="mic-cancel">${t("Cancel")}</button></div>`;
     $("mic-consent").onclick = () => { prefs = S.savePrefs({ offlineModels: true }); onYes(); };
     $("mic-cancel").onclick = closeMic;
   }
 
   async function recordWithPanel(label, maxSeconds) {
     micPanel.hidden = false;
-    micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>${esc(label)}</span><span class="meter"><i id="mic-level"></i></span><button type="button" class="secondary-btn" id="mic-stop">Done</button></div>`;
+    micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>${esc(label)}</span><span class="meter"><i id="mic-level"></i></span><button type="button" class="secondary-btn" id="mic-stop">${t("Done")}</button></div>`;
     $("mic-btn").classList.add("live");
     const rec = await window.ApataniSpeech.record({ maxSeconds, onLevel: (v) => { const m = $("mic-level"); if (m) m.style.width = Math.min(100, v * 160) + "%"; } });
     micState = rec;
@@ -401,23 +405,23 @@
   async function apatniMic() {
     if (!prefs.offlineModels && !window.ApataniSTT.isLoaded()) return offlineConsent("Speaking Apatani", "77 MB", apatniMic);
     let audio;
-    try { audio = await recordWithPanel("Say a word or a short sentence in Apatani…", 8); }
+    try { audio = await recordWithPanel(t("Say a word or a short sentence in Apatani…"), 8); }
     catch (e) { closeMic(); return toast(e.message, 5000); }
     $("mic-btn").classList.remove("live");
-    micPanel.innerHTML = `<p class="fine" id="mic-status">Listening back…</p>`;
+    micPanel.innerHTML = `<p class="fine" id="mic-status">${t("Listening back…")}</p>`;
     try {
-      const r = await window.ApataniSTT.recognize(audio, (p) => { const s = $("mic-status"); if (s) s.textContent = `Downloading the phone recogniser ${Math.round(p.fraction * 100)}% of ${Math.round(p.totalMB || 77)} MB…`; });
+      const r = await window.ApataniSTT.recognize(audio, (p) => { const s = $("mic-status"); if (s) s.textContent = t("Downloading the phone recogniser {pct}% of {mb} MB…", { pct: Math.round(p.fraction * 100), mb: Math.round(p.totalMB || 77) }); });
       renderPickList(r);
     } catch (e) { micPanel.innerHTML = `<p class="error-msg">${esc(e.message)}</p>`; }
   }
 
   function renderPickList(r) {
-    if (!r.words.length && !r.sentences.length) { micPanel.innerHTML = `<p class="fine">Nothing was heard. Try again closer to the microphone.</p>`; return; }
-    const item = (kind, ap, en, au, i) => `<li><button type="button" class="pick" data-kind="${kind}" data-i="${i}">${esc(apSpell(ap))}</button><span class="pick-en">${esc(en || "")}</span>${au ? `<button type="button" class="icon-btn sm" data-au="${esc(au)}" title="Hear the recording">▶</button>` : ""}</li>`;
-    micPanel.innerHTML = `<div class="pick-head"><span>Heard: <code>${esc(r.heard)}</code></span><button type="button" class="text-btn" id="mic-close">Close</button></div>
-      <p class="fine">Apatani speech recognition is experimental: the right answer is usually among these. Pick one.</p>
-      ${r.sentences.length ? `<h4>Sentences</h4><ul class="pick-list">${r.sentences.map((s, i) => item("s", s.ap, s.en, null, i)).join("")}</ul>` : ""}
-      ${r.words.length ? `<h4>Words</h4><ul class="pick-list">${r.words.map((w, i) => item("w", w.a, w.en, w.au, i)).join("")}</ul>` : ""}`;
+    if (!r.words.length && !r.sentences.length) { micPanel.innerHTML = `<p class="fine">${t("Nothing was heard. Try again closer to the microphone.")}</p>`; return; }
+    const item = (kind, ap, en, au, i) => `<li><button type="button" class="pick" data-kind="${kind}" data-i="${i}">${esc(apSpell(ap))}</button><span class="pick-en">${esc(en || "")}</span>${au ? `<button type="button" class="icon-btn sm" data-au="${esc(au)}" title="${esc(t("Hear the recording"))}">▶</button>` : ""}</li>`;
+    micPanel.innerHTML = `<div class="pick-head"><span>${t("Heard:")} <code>${esc(r.heard)}</code></span><button type="button" class="text-btn" id="mic-close">${t("Close")}</button></div>
+      <p class="fine">${t("Apatani speech recognition is experimental: the right answer is usually among these. Pick one.")}</p>
+      ${r.sentences.length ? `<h4>${t("Sentences")}</h4><ul class="pick-list">${r.sentences.map((s, i) => item("s", s.ap, s.en, null, i)).join("")}</ul>` : ""}
+      ${r.words.length ? `<h4>${t("Words")}</h4><ul class="pick-list">${r.words.map((w, i) => item("w", w.a, w.en, w.au, i)).join("")}</ul>` : ""}`;
     $("mic-close").onclick = closeMic;
     micPanel.onclick = (e) => {
       const au = e.target.closest("[data-au]");
@@ -437,7 +441,7 @@
     const SP = window.ApataniSpeech;
     if (SP.sttSupported()) {
       micPanel.hidden = false;
-      micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>Listening (${esc(lang.name)})…</span><button type="button" class="secondary-btn" id="mic-stop">Done</button></div>`;
+      micPanel.innerHTML = `<div class="rec-row"><span class="rec-dot"></span><span>${esc(t("Listening ({lang})…", { lang: langName(lang) }))}</span><button type="button" class="secondary-btn" id="mic-stop">${t("Done")}</button></div>`;
       $("mic-btn").classList.add("live");
       try {
         const h = SP.listen(lang.bcp, {
@@ -451,15 +455,15 @@
       } catch (e) { closeMic(); toast(e.message); }
       return;
     }
-    if (!lang.whisper) return toast("Speech input for " + lang.name + " is not available in this browser.", 5000);
+    if (!lang.whisper) return toast(t("Speech input for {lang} is not available in this browser.", { lang: langName(lang) }), 5000);
     if (!prefs.offlineModels) return offlineConsent("Speech input in this browser", "80 MB", otherMic);
     let audio;
-    try { audio = await recordWithPanel("Speak now (" + lang.name + ")…", 15); } catch (e) { closeMic(); return toast(e.message, 5000); }
-    micPanel.innerHTML = `<p class="fine" id="mic-status">Transcribing on this device…</p>`;
+    try { audio = await recordWithPanel(t("Speak now ({lang})…", { lang: langName(lang) }), 15); } catch (e) { closeMic(); return toast(e.message, 5000); }
+    micPanel.innerHTML = `<p class="fine" id="mic-status">${t("Transcribing on this device…")}</p>`;
     try {
-      const t = await SP.whisper(audio, lang.whisper, (p) => { const s = $("mic-status"); if (s) s.textContent = `Downloading Whisper ${Math.round(p.fraction * 100)}%…`; });
+      const t = await SP.whisper(audio, lang.whisper, (p) => { const s = $("mic-status"); if (s) s.textContent = UI.t("Downloading Whisper {pct}%…", { pct: Math.round(p.fraction * 100) }); });
       closeMic();
-      if (t) { $("src-input").value = t; translate(); } else toast("Nothing was heard.");
+      if (t) { $("src-input").value = t; translate(); } else toast(UI.t("Nothing was heard."));
     } catch (e) { micPanel.innerHTML = `<p class="error-msg">${esc(e.message)}</p>`; }
   }
 
@@ -502,7 +506,7 @@
         ${ex.slice(0, 2).map(([a, en]) => `<p class="dict-ex">${esc(apSpell(a))}<br /><span>${esc(en)}</span></p>`).join("")}
       </article>`;
     }).join(""));
-    $("dict-results-count").textContent = dictResults.length ? `Showing ${dictShown} of ${dictResults.length}` : "No entries found";
+    $("dict-results-count").textContent = dictResults.length ? t("Showing {n} of {m}", { n: dictShown, m: dictResults.length }) : t("No entries found");
     $("dict-load-more").hidden = dictShown >= dictResults.length;
   }
   let dictTimer = 0;
@@ -646,10 +650,25 @@
       <p><b>Help train</b> — translations and recordings sent by speakers belong to them, and are used only as they agreed: for this free tool and for non-commercial educational and research use.</p>
       <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
       <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
-    $("lex-stats").textContent = `${(st.ta + st.dal).toLocaleString()} dictionary entries`;
+    $("lex-stats").textContent = t("{n} dictionary entries", { n: (st.ta + st.dal).toLocaleString() });
     $("dict-count-badge").textContent = (st.ta + st.dal).toLocaleString();
   }
 
   // ---------- start ----------
+  // first visit with the page in Hindi (e.g. a ?ui=hi link): translate Hindi ⇄ Apatani
+  if (UI.lang() === "hi" && prefs.otherLang === "en" && !S.getHistory().length) prefs = S.savePrefs({ otherLang: "hi" });
   applyTheme(); syncOrthoButtons(); renderLangBar(); renderPhrasebook(); renderGrammarTables(); renderSaved(); renderSources();
+  setBusy(false); setSpeaking(false);
+  // Page language changed (English ⇄ हिंदी): redraw what this file built.
+  window.addEventListener("uilang", (e) => {
+    // someone reading the page in Hindi most likely wants Hindi ⇄ Apatani, and the other way round
+    if (e.detail === "hi" && prefs.otherLang === "en") prefs = S.savePrefs({ otherLang: "hi" });
+    else if (e.detail === "en" && prefs.otherLang === "hi") prefs = S.savePrefs({ otherLang: "en" });
+    renderLangBar();
+    if (!busy) setBusy(false);
+    setSpeaking(speaking);
+    if (last) renderOutput(last); else clearOutput();
+    renderSources();
+    if (!$("tab-dictionary").hidden) renderDictionary(true);
+  });
 })();
