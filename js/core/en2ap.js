@@ -113,7 +113,11 @@
           if (b && b.entry.p === "n") { t.tags = new Set(["Noun", "Singular"]); t.lemma = t.n; }
         }
       }
-      return { text: s.text, toks, q: /\?\s*$/.test(s.text), excl: /!\s*$/.test(s.text) };
+      // a yes/no question typed without "?": "do you eat rice", "can you help me", "is he at home"
+      const t0 = toks[0], t1 = toks[1];
+      const bareQ = !/[.!?]\s*$/.test(s.text) && t0 && t1 && (AUX_DO.has(t0.n) || AUX_BE.has(t0.n) || AUX_HAVE.has(t0.n) || MODALS[t0.n]) &&
+        ((t0.n === "do" ? /^(i|you|we|they)$/ : /^(i|you|he|she|it|we|they)$/).test(t1.n) || ((DEM.has(t1.n) || DET.has(t1.n) || t1.n === "there") && t0.n !== "do")) && !/^(be|have)$/.test(t0.n);
+      return { text: s.text, toks, q: /\?\s*$/.test(s.text) || !!bareQ, excl: /!\s*$/.test(s.text) };
     });
   }
 
@@ -285,8 +289,9 @@
       }
       if (AUX_DO.has(t.n) && !vg.main) {
         const nx = toks[j + 1];
-        if (nx && (NEG.has(nx.n) || isVerbTok(nx) && !AUX_BE.has(nx.n)) || PRON[nx && nx.n]) { vg.aux.push(t); if (t.n === "did") vg.tense = "past"; continue; }
-        vg.main = t; vg.mainLemma = "do"; j++; break;
+        // "do" is the helper in "do you eat…", the main verb in "do it now", "do your work"
+        if (nx && (NEG.has(nx.n) || isVerbTok(nx) && !AUX_BE.has(nx.n)) || (PRON[nx && nx.n] && toks[j + 2] && isVerbTok(toks[j + 2]))) { vg.aux.push(t); if (t.n === "did") vg.tense = "past"; continue; }
+        vg.main = t; vg.mainLemma = "do"; if (t.n === "did") vg.tense = "past"; j++; break;
       }
       if (AUX_HAVE.has(t.n) && !vg.main) {
         const nx = toks[j + 1], nx2 = toks[j + 2];

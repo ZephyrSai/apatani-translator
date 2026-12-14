@@ -17,6 +17,12 @@ const en2ap = [
   ["Do you speak Apatani?", "No Apatani mi ludu ha?"],
   ["There is no water in the pot.", "Pwcañ ho yasi zima."],
   ["I bought an automobile.", "Qo gari rwwto."],
+  // yes/no questions typed without "?", and "do" as the main verb
+  ["do you eat rice", "No apiñ dwdu ha?"],
+  ["Do your work.", "Nwka mwgò mi mwto."],
+  ["He did his work.", "Mò mòka mwgò mi mwne."],
+  // an example sentence from Abraham (1985), recovered from the scan (js/data/extra.js)
+  ["The dog caught the hen.", "Aki hw paro sw mi cibine."],
 ];
 
 const ap2en = [
@@ -64,6 +70,7 @@ const check = (dir, src, want, got) => {
 };
 for (const [s, want] of en2ap) check("en→ap", s, want, EN.translate(s).text);
 for (const [s, want] of ap2en) check("ap→en", s, want, AP.translate(s, { noMemory: true }).text);
+check("ap→en", "Aki hw paro sw mi cibine.", "The dog caught the hen.", AP.translate("Aki hw paro sw mi cibine.").text); // Abraham (1985) example
 
 for (const [s, from, to] of approxEn) {
   const a = EN.translate(s).approx || [];

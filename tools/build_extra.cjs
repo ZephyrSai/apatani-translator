@@ -1,8 +1,9 @@
-// Builds js/data/extra.js: words and example sentences from STEDT, Abraham (1987) and Tanilogy,
+// Builds js/data/extra.js: words and example sentences from STEDT, Abraham (1987, 1985) and Tanilogy,
 // used with the permission of their rights holders (see ATTRIBUTION.md).
 //
 //   python3 -I tools/convert_stedt.py local/sources/stedt_apt.csv local/data/stedt.json
 //   python3 -I tools/parse_abraham1987.py local/sources/abraham1987_dict_ocr.txt local/data/abraham1987.json
+//   node tools/recover_abraham1985.cjs
 //   node tools/build_extra.cjs
 //
 // The raw sources and the intermediate files stay in local/ (ignored by git). The translators use
@@ -54,7 +55,12 @@ for (const [cat, , concept, , apRaw, enRaw] of tsv) {
 }
 extra.push({ id: "x-TNL", penalty: 2, short: "Tanilogy", label: "Tanilogy language dataset (Hari dialect, ALDC spelling)", entries: tnlWords });
 
-const header = "// Built by tools/build_extra.cjs from STEDT, P. T. Abraham (1987, CIIL) and Tanilogy, used with\n" +
+// Abraham 1985 grammar: example sentences recovered by recover_abraham1985.cjs (whole-sentence matches)
+const a85 = JSON.parse(read("data/abraham1985_examples.json"));
+for (const r of a85) examples.push({ ap: r.ap, en: r.en, src: "x-ABR85", note: "Example sentence from P. T. Abraham (1985), Apatani Grammar (CIIL), in his older transcription converted to ALDC spelling" });
+extra.push({ id: "x-ABR85", penalty: 3, short: "Abraham 1985", label: "P. T. Abraham (1985), Apatani Grammar (CIIL): example sentences read from a scan, converted to ALDC spelling", entries: [] });
+
+const header = "// Built by tools/build_extra.cjs from STEDT, P. T. Abraham (1987 and 1985, CIIL) and Tanilogy, used with\n" +
   "// permission of the rights holders. Educational, non-commercial use: see ATTRIBUTION.md.\n";
 fs.writeFileSync(path.join(__dirname, "..", "js/data/extra.js"), header +
   "window.APATANI_EXTRA = " + JSON.stringify(extra) + ";\n" +
