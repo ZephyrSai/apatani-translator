@@ -111,6 +111,11 @@ for (const [s, want] of [["Suddenly the dog barked.", "akì"], ["Slowly the men 
   const got = EN.translate(s).text;
   if (got.toLowerCase().includes(want) && !got.includes("⟨")) pass++; else { fail++; console.log(`FAIL sentence  ${s}  want ${want} in: ${got}`); }
 }
+// Comparative -ya and superlative -ja (DAL: Kago ayajado 'Kago is the best'; Apa mwlañru mi kayejado 'Apa is the tallest of all')
+for (const [s, want] of [["Tara is taller than Tage.", "Tara Tage mi ohóyado"], ["He is the tallest of all.", "mwlañru mi ohójado"], ["Tara is the most beautiful of them all.", "mwlañru mi"], ["This is the best rice.", "ayaja"]]) {
+  const got = EN.translate(s).text;
+  if (got.includes(want)) pass++; else { fail++; console.log(`FAIL degree  ${s}  want ${want} in: ${got}`); }
+}
 // English loans attested inside Apatani sentences are used as they are, in both directions
 { const a = EN.translate("I will see the doctor today.").text, b = AP.translate("Mò restaurant ho iñdo.", { noMemory: true }).text;
   if (a.includes("doctor") && !a.includes("⟨") && /restaurant/.test(b) && !b.includes("⟨")) pass++; else { fail++; console.log(`FAIL loans  ${a} | ${b}`); } }

@@ -901,6 +901,7 @@ code {
 .src-inferred { border-left-color: #9b7bd4 !important; }
 .src-unknown { border-left-color: var(--accent) !important; background: var(--accent-soft) !important; }
 .src-approx { border-left-color: #2a9db0 !important; border-left-style: dashed !important; }
+[class*="src-x-"] { border-left-color: #c0587e !important; border-left-style: dotted !important; } /* extra sources, local only */
 .g-approx { color: #1f8a9b; font-weight: 600; }
 .notes { margin: 10px 0 0; padding-left: 18px; font-size: 0.82rem; color: var(--text-muted); }
 .correct-box { margin-top: 10px; font-size: 0.84rem; }

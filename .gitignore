@@ -2,3 +2,6 @@
 .claude/
 node_modules/
 collected/
+
+# Data used locally while permission is sought (see local/README.md). Never commit or publish.
+local/

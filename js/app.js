@@ -36,6 +36,9 @@
   const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
   const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", approx: "nearest word (≈)", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
 
+  // labels of extra sources (e.g. local data awaiting permission), from window.APATANI_EXTRA
+  const extraLabel = (src) => { const x = (window.APATANI_EXTRA || []).find((s) => s.id === src); return x ? x.label : ""; };
+
   // ---------- header, theme, orthography ----------
   function applyTheme() { document.documentElement.setAttribute("data-theme", prefs.theme); }
   $("theme-toggle").addEventListener("click", () => { prefs = S.savePrefs({ theme: prefs.theme === "dark" ? "light" : "dark" }); applyTheme(); });
@@ -244,7 +247,7 @@
     glossWords = words; glossDir = r.toApatani ? "en" : "ap";
     $("gloss-chips").innerHTML = words.map((w, i) => {
       const src = w.approx ? "approx" : w.inferred ? "inferred" : (w.src || "unknown");
-      const title = [t(SRC_LABEL[src] || src), w.approx && w.src ? t("from {src}", { src: t(SRC_LABEL[w.src] || w.src) }) : "", w.note, w.ctx ? t("Context: {why}", { why: w.ctx }) : ""].filter(Boolean).join(" — ");
+      const title = [t(SRC_LABEL[src] || extraLabel(src) || src), w.approx && w.src ? t("from {src}", { src: t(SRC_LABEL[w.src] || w.src) }) : "", w.note, w.ctx ? t("Context: {why}", { why: w.ctx }) : ""].filter(Boolean).join(" — ");
       const au = w.au || (window.ApataniVoice && window.ApataniVoice.clipFor(w.ap));
       const chip = `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}${w.ctxChanged ? " g-ctx" : ""}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
         <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}${w.ctxChanged ? ` <b class="g-ctxmark" title="${esc(t("Meaning chosen from the rest of the sentence"))}">◆</b>` : ""}</span></button>`;
@@ -501,7 +504,7 @@
       const ex = (e.rec && e.rec.x) || [];
       return `<article class="dict-card">
         <div class="dict-head"><div>${apHTML(e.a, "dict-word")}</div>${e.au ? `<button type="button" class="icon-btn sm" data-au="${esc(e.au)}" title="Hear a native speaker">▶</button>` : ""}</div>
-        <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}">${e.src === "TA" ? "Tanw Aguñ" : "DAL"}</span></div>
+        <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}"${e.extra ? ` title="${esc(e.extra.label)}"` : ""}>${e.src === "TA" ? "Tanw Aguñ" : e.src === "DAL" ? "DAL" : esc(String(e.src).replace(/^x-/, "")) + " · local"}</span></div>
         <p class="dict-gloss">${esc(e.e)}</p>
         ${ex.slice(0, 2).map(([a, en]) => `<p class="dict-ex">${esc(apSpell(a))}<br /><span>${esc(en)}</span></p>`).join("")}
       </article>`;

@@ -172,7 +172,7 @@
     const f = FUNC.get(key);
     if (f) out.push({ word, kind: f.kind, fw: f, score: 100 });
     const whole = L.ap(word);
-    whole.forEach((e) => out.push({ word, kind: "lex", entry: e, sufs: [], score: 52 + (L.toneKey(e.a) === L.toneKey(word) ? 6 : 0) + Math.log2(1 + (e.f || 0)) * 0.7 + (e.src === "TA" ? 2 : 0) + (CORE.has(L.toneKey(e.a)) ? 6 : 0) }));
+    whole.forEach((e) => out.push({ word, kind: "lex", entry: e, sufs: [], score: 52 + (L.toneKey(e.a) === L.toneKey(word) ? 6 : 0) + Math.log2(1 + (e.f || 0)) * 0.7 + (e.src === "TA" ? 2 : 0) + (CORE.has(L.toneKey(e.a)) ? 6 : 0) - (e.extra ? 14 : 0) }));
     // suffix stripping
     const seen = new Set();
     const rawWord = String(word).normalize("NFC").toLowerCase();
@@ -192,7 +192,7 @@
           ents.forEach((e) => {
             const verbal = chain.some((c) => c.t || c.d || c.neg);
             const posFit = e.p === "v" ? 10 : e.p === "adj" ? 8 : e.p === "n" ? (chain.length === 1 && (chain[0].neg || chain[0].t === "pres") ? 3 : -2) : -6;
-            const score = 44 + posFit - chain.length * 2 + Math.min(r.length, 6) * 0.5 + Math.log2(1 + (e.f || 0)) * 0.8 + (e.src === "TA" ? 2 : 0) - (r.length <= 1 && chain.length > 2 ? 4 : 0) + (CORE.has(L.toneKey(e.a)) ? 14 : 0) + (rawWord.startsWith(String(e.a).normalize("NFC").toLowerCase()) && /[^\x00-\x7f']|(.)\1/.test(e.a) ? 8 : 0);
+            const score = 44 + posFit - chain.length * 2 + Math.min(r.length, 6) * 0.5 + Math.log2(1 + (e.f || 0)) * 0.8 + (e.src === "TA" ? 2 : 0) - (r.length <= 1 && chain.length > 2 ? 4 : 0) + (CORE.has(L.toneKey(e.a)) ? 14 : 0) + (rawWord.startsWith(String(e.a).normalize("NFC").toLowerCase()) && /[^\x00-\x7f']|(.)\1/.test(e.a) ? 8 : 0) - (e.extra ? 14 : 0); // extra sources only as a fallback
             out.push({ word, kind: "lex", entry: e, sufs: chain, score, verbal });
           });
           // function-word roots (existentials, copula) with suffixes: dùu-ne, sw-do, zima…
@@ -358,7 +358,8 @@
         const two = K(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, ""));
         const m = MULTI.get(two);
         if (m) { items.push({ kind: m.kind, fw: m, word: w + " " + raw[i + 1], sufs: [] }); i++; continue; }
-        const lex2 = L.ap(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, ""));
+        // (two-word entries from extra sources are left out: "aji ho" would swallow ají + ho 'at the farm')
+        const lex2 = L.ap(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, "")).filter((e) => !e.extra);
         if (lex2.length) { items.push({ kind: "lex", entry: lex2[0], word: w + " " + raw[i + 1], sufs: [], alts: [] }); i++; continue; }
       }
       // numerals
@@ -898,6 +899,7 @@
     (G.attested || []).forEach((a) => { if (a.orth !== "PK") RTM.set(key(a.ap), { en: a.en, note: "Attested sentence [" + a.src + "]" }); });
     L.entries.forEach((e) => (e.rec && e.rec.x || []).forEach(([ap, en]) => { const k = key(ap); if (!RTM.has(k)) RTM.set(k, { en, note: "Example from the Tanw Aguñ dictionary (s.v. " + e.a + ")" }); }));
     if (root.APATANI_DAL && Array.isArray(root.APATANI_DAL.examples)) root.APATANI_DAL.examples.forEach((x) => { const k = key(x.ap); if (k && x.en && !RTM.has(k)) RTM.set(k, { en: x.en, note: "Example from DAL (s.v. " + (x.h || "") + ")" }); });
+    (root.APATANI_EXTRA_EXAMPLES || []).forEach((x) => { const k = key(x.ap); if (k && x.en && !RTM.has(k)) RTM.set(k, { en: x.en, note: x.note || "Example sentence" }); });
     (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => RTM.set(key(c.ap), { en: c.en, note: "Your saved correction" }));
     return RTM;
   }

@@ -166,6 +166,8 @@
         np.pron = { p, c: c === "genacc" ? "acc" : c, n: t.n };
         np.toks.push(t);
         j++;
+        // "them all", "us both"
+        if (toks[j] && j < end && (toks[j].n === "all" || toks[j].n === "both")) { np.quant = "all"; np.toks.push(toks[j]); j++; }
         break;
       }
       if (DET.has(t.n)) { if (np.head) break; np.det = t.n; np.toks.push(t); continue; }
@@ -498,6 +500,11 @@
         if (t.n === "very" || t.n === "really" || t.n === "so" || t.n === "too" || t.n === "quite") {
           if (isAdjTok(toks[j + 1]) && !isNounTok(toks[j + 2] || null)) { cl.very = true; j++; continue; }
         }
+        // "the most beautiful": superlative with "most"
+        if ((t.n === "most" || (t.n === "the" && toks[j + 1] && toks[j + 1].n === "most")) && !cl.predAdj) {
+          const k = t.n === "the" ? j + 2 : j + 1;
+          if (isAdjTok(toks[k]) && !(toks[k + 1] && isNounTok(toks[k + 1]) && !isVerbTok(toks[k + 1]))) { toks[k]._most = true; cl.mostAdj = true; j = k; continue; }
+        }
         if ((isAdjTok(t) || has(t, "Comparative")) && !(toks[j + 1] && isNounTok(toks[j + 1]) && !isVerbTok(toks[j + 1]))) { cl.predAdj = t; j++; continue; }
         if (has(t, "Participle") && !cl.predAdj && !cl.predNP) { cl.predAdj = t; j++; continue; }
       }
@@ -621,7 +628,10 @@
 
   function W(ap, en, src, role, note, extra) { return Object.assign({ ap, en, src, role: role || "", note: note || "" }, extra || {}); }
 
-  function lexNoun0(head) {
+  // Words from extra sources (local data awaiting permission) are used only after everything built
+  // from Tanw Aguñ and DAL: direct entries, loans, verb + -nwñ. allowX switches them on.
+  const isX = (b) => !!(b && b.entry && b.entry.extra);
+  function lexNoun0(head, allowX) {
     const tok = head.tok, lemma = head.lemma;
     if (!tok) return null;
     if ((tok.cap && tok._mid) || has(tok, "Person") || has(tok, "Place") || has(tok, "Organization") || (has(tok, "ProperNoun") && !L.best(lemma, "n", CTX))) {
@@ -633,48 +643,51 @@
     const tries = [lemma, EN_SYNONYMS[lemma], singular(lemma)].filter(Boolean);
     for (const l of tries) {
       const br = BRIDGE[l + "|n"];
-      const b = L.best(l, "n", CTX);
+      let b = L.best(l, "n", CTX);
+      if (isX(b) !== !!allowX) b = null;
+      if (allowX && !b) continue;
       if (b && b.entry.p === "n") return W(b.a, l, b.src, "noun", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "n"), au: b.entry.au, alts: L.en(l, "n", CTX).slice(1, 4).map((c) => c.a) });
       if (br) return W(br[0], l, "DAL", "noun", br[1]);
       if (b) return W(b.a, l, b.src, "noun", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     }
+    if (allowX) return null;
     const seen = ATTESTED[lemma] || ATTESTED[singular(lemma)];
     if (seen) return W(lemma, lemma, "loan", "noun", `English loan: speakers use “${lemma}” inside Apatani, e.g. ${seen[0]} ‘${seen[1]}’ (${seen[2]} example sentence)`);
     if (LOANS.has(lemma)) return W(lemma, lemma, "loan", "noun", "English loan (Apatani speakers use it as is)");
     return null;
   }
 
-  function lexVerb0(lemma, particle) {
+  function lexVerb0(lemma, particle, allowX) {
     if (particle) {
       const b = L.best(lemma + " " + particle.n, "v", CTX);
-      if (b && b.exact) return W(b.a, lemma + " " + particle.n, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
+      if (b && b.exact && isX(b) === !!allowX) return W(b.a, lemma + " " + particle.n, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     }
     const tries = [lemma, EN_SYNONYMS[lemma]].filter(Boolean);
     for (const l of tries) {
       const br = BRIDGE[l + "|v"];
-      if (br && !L.PREFER[l + "|v"]) return W(br[0], l, "DAL", "verb", br[1]);
+      if (br && !L.PREFER[l + "|v"] && !allowX) return W(br[0], l, "DAL", "verb", br[1]);
       const b = L.best(l, "v", CTX);
-      if (b && (b.entry.p === "v" || b.exact)) return W(b.a, l, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "v"), au: b.entry.au, alts: L.en(l, "v", CTX).slice(1, 4).map((c) => c.a) });
+      if (b && isX(b) === !!allowX && (b.entry.p === "v" || b.exact)) return W(b.a, l, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "v"), au: b.entry.au, alts: L.en(l, "v", CTX).slice(1, 4).map((c) => c.a) });
     }
     // light verb: "do X" with a noun ("work" -> work + do)
     const n = L.best(lemma, "n", CTX);
     const mw = "mw";
-    if (n && n.exact) return W(n.a + " " + mw, lemma, n.src, "verb", n.sense + " + mw 'do'", { inferred: true });
+    if (n && n.exact && isX(n) === !!allowX) return W(n.a + " " + mw, lemma, n.src, "verb", n.sense + " + mw 'do'", { inferred: true });
     return null;
   }
 
-  function lexAdj0(tok) {
+  function lexAdj0(tok, allowX) {
     let lemma = (tok.lemma || tok.n).toLowerCase();
-    let comparative = has(tok, "Comparative") || /^(better|worse|more|less)$/.test(tok.n), superlative = has(tok, "Superlative") || /^(best|worst|most|least)$/.test(tok.n);
+    let comparative = has(tok, "Comparative") || /^(better|worse|more|less)$/.test(tok.n), superlative = has(tok, "Superlative") || /^(best|worst|most|least)$/.test(tok.n) || !!tok._most;
     if ((comparative || superlative) && lemma === tok.n) lemma = adjBase(tok.n) || lemma;
     const tries = [lemma, EN_SYNONYMS[lemma], adjBase(tok.n)].filter(Boolean);
     for (const l of tries) {
       const b = L.best(l, "adj", CTX);
-      if (b) return W(superlative ? b.a + " " + FW.very.form : b.a, l, b.src, "adj", b.sense + (superlative ? " + anoo 'very' (Apatani has no superlative suffix in our sources)" : ""), { comparative, superlative, ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "adj"), au: b.entry.au });
+      if (b && isX(b) === !!allowX) return W(superlative ? attach(b.a, "ja") : b.a, l, b.src, "adj", b.sense + (superlative ? " + -ja 'the most' (DAL: Kago ayajado 'Kago is the best'; Apa mwlañru mi kayejado 'Apa is the tallest of all')" : ""), { comparative, superlative, ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "adj"), au: b.entry.au });
     }
     // participles used as adjectives: try the verb
     const v = L.best(lemma, "v", CTX);
-    if (v) return W(v.a, lemma, v.src, "adj", v.sense, { ctx: v.ctxWhy, ctxChanged: v.ctxChanged, au: v.entry.au });
+    if (v && isX(v) === !!allowX) return W(v.a, lemma, v.src, "adj", v.sense, { ctx: v.ctxWhy, ctxChanged: v.ctxChanged, au: v.entry.au });
     return null;
   }
   function adjBase(w) {
@@ -689,13 +702,13 @@
     return null;
   }
 
-  function lexAdv0(tok) {
+  function lexAdv0(tok, allowX) {
     const lemma = tok.n;
     const special = { very: FW.very.form, again: FW.again.form, only: FW.only.form, also: FW.also.form, quickly: "aga", fast: "aga", soon: "aga" };
     if (special[lemma]) return W(special[lemma], lemma, "grammar", "adv");
     if (lemma === "approximately" || lemma === "roughly")
       return W("helwheqala", lemma, "inferred", "adv", "Kumari 2023 fieldwork (CC BY 4.0): helɘheŋala 'approximately', in six sentences; built on DAL helw 'to suppose'. One source only: check with a speaker.");
-    const b = L.best(lemma, "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adj", CTX);
+    const b = [L.best(lemma, "adv", CTX), L.best(lemma.replace(/ly$/, ""), "adv", CTX), L.best(lemma.replace(/ly$/, ""), "adj", CTX)].find((x) => x && isX(x) === !!allowX);
     if (b) return W(b.a, lemma, b.src, "adv", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     return null;
   }
@@ -729,16 +742,16 @@
     return W(attach(v.ap, "nwñ"), lemma, v.src, "noun", `No noun entry for “${lemma}”: made from the verb ${v.ap} (${v.note || lemma}) + -nwñ, which turns a verb into a noun (heñ 'love' → heñnwñ).`, { inferred: true, root: v.ap, au: v.au });
   }
   function lexNoun(head) {
-    return lexNoun0(head) || (head && nounFromVerb(singular(head.lemma) || head.lemma)) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
+    return lexNoun0(head) || (head && nounFromVerb(singular(head.lemma) || head.lemma)) || (head && head.tok && lexNoun0(head, true)) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
   }
   function lexVerb(lemma, particle) {
-    return lexVerb0(lemma, particle) || approx(lemma, "v", (via) => lexVerb0(via));
+    return lexVerb0(lemma, particle) || lexVerb0(lemma, particle, true) || approx(lemma, "v", (via) => lexVerb0(via));
   }
   function lexAdj(tok) {
-    return lexAdj0(tok) || approx(tok.lemma || tok.n, "a", (via) => lexAdj0(Object.assign({}, tok, { lemma: via, n: via })));
+    return lexAdj0(tok) || lexAdj0(tok, true) || approx(tok.lemma || tok.n, "a", (via) => lexAdj0(Object.assign({}, tok, { lemma: via, n: via })));
   }
   function lexAdv(tok) {
-    return lexAdv0(tok) || approx(tok.n, "r", (via) => lexAdv0(Object.assign({}, tok, { n: via })));
+    return lexAdv0(tok) || lexAdv0(tok, true) || approx(tok.n, "r", (via) => lexAdv0(Object.assign({}, tok, { n: via })));
   }
 
   function unknown(word, role) {
@@ -1077,7 +1090,13 @@
     if (cl.wh === "when") out.push(W(v.tense === "past" || (!v.modal && !v.going && v.tense !== "fut" && verbLemma0 && v.main && has(v.main, "PastTense")) ? FW.whenPast.form : FW.whenFut.form, "when", "grammar", "wh"));
     if (cl.wh === "why") out.push(W(FW.why.form, "why", "grammar", "wh"));
     // --- places / other PPs
-    const pps = cl.pps.slice();
+    let pps = cl.pps.slice();
+    // superlative "of all" / "of them all": mwlañru mi (DAL: Apa mwlañru mi kayejado 'Apa is the tallest of all')
+    const ofAll = (pp) => pp.prep === "of" && pp.np && ((pp.np.head && pp.np.head.quantPron === "all") || (pp.np.quant === "all" && pp.np.pron));
+    if (cl.predAdj && cl.pps.some(ofAll) && (has(cl.predAdj, "Superlative") || /^(best|worst|most|least)$/.test(cl.predAdj.n) || cl.mostAdj)) {
+      pps = pps.filter((pp) => !ofAll(pp));
+      out.push(W("mwlañru", "all", "DAL", "pron", "all; everybody"), W("mi", "(than)", "grammar", "acc", "compared with"));
+    }
     const motion = verbLemma0 && MOTION.has(verbLemma0);
     if (cl.wh === "where") out.push(W(motion ? FW.whereTo.form : FW.where.form, "where", "grammar", "wh"));
     if (cl.wh === "wherefrom") out.push(W(FW.whereFrom.form, "where from", "grammar", "wh"));
@@ -1301,6 +1320,8 @@
       const other = alts.filter((a) => a !== ap);
       TM.set(k, { ap, src: "memory", note: "Example sentence from the DAL dictionary" + (x.h ? " (s.v. " + x.h + ")" : "") + (other.length ? ". Also said: " + other.join(" / ") : "") });
     });
+    // example sentences from extra sources, when loaded (window.APATANI_EXTRA_EXAMPLES)
+    (root.APATANI_EXTRA_EXAMPLES || []).forEach((x) => { const k = norm(x.en); if (k && x.ap && !TM.has(k)) TM.set(k, { ap: x.ap, src: "memory", note: x.note || "Example sentence" }); });
     // user corrections
     (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => TM.set(norm(c.en), { ap: c.ap, src: "memory", note: "Your saved correction" }));
     return TM;

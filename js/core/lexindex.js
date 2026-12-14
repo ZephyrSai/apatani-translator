@@ -63,6 +63,22 @@
   }
   const dalCount = addDal();
 
+  // Extra sources loaded only when present (window.APATANI_EXTRA: [{id, label, penalty, entries:[{a,e,p}]}]),
+  // e.g. data used locally while permission to publish it is sought. They rank below Tanw Aguñ and DAL
+  // and are used only when those have nothing (see best() and ap()).
+  function addExtra() {
+    const X = root.APATANI_EXTRA;
+    if (!Array.isArray(X)) return 0;
+    let n = 0;
+    X.forEach((srcDef) => (srcDef.entries || []).forEach((d, i) => {
+      if (!d || !d.a || !d.e) return;
+      entries.push({ id: srcDef.id + ":" + i, a: d.a, e: d.e, p: normPos(d.p), src: srcDef.id, f: 0, rec: d, extra: srcDef });
+      n++;
+    }));
+    return n;
+  }
+  const extraCount = addExtra();
+
   // ------------------------------------------------------------------ English index
   const BAD_SENSE = /\b(variety|kind|type|species|sort|breed|genus|clan) of\b|\bterm of (address|reference)\b|\bname of\b|\bmythical\b|\britual\b|\bdeity\b|\bsacrific/;
   const EN = new Map();
@@ -111,6 +127,7 @@
       const bad = BAD_SENSE.test(raw.toLowerCase());
       let base = 10 - Math.min(k, 6) * 1.2 - (qual ? 2.5 : 0) - (bad ? 6 : 0) - (senses.length > 6 ? 1 : 0);
       if (e.src === "DAL") base -= 1.5;
+      if (e.extra) base -= e.extra.penalty || 4;
       // keys found only by the rules below (split alternatives, long glosses) never make a suffix
       // ("-ka" test/check) the answer for a whole word
       const sfx = /^-|-$/.test(e.a);
@@ -218,7 +235,12 @@
   }
 
   function best(lemma, pos, ctx) {
-    const c = en(lemma, pos, ctx);
+    const all = en(lemma, pos, ctx);
+    // the two dictionaries first; extra sources only when they have nothing usable
+    const main = all.filter((c) => !c.entry.extra);
+    return pick(main, pos) || (main.length === all.length ? null : pick(all.filter((c) => c.entry.extra), pos));
+  }
+  function pick(c, pos) {
     if (!c.length) return null;
     const top = c[0];
     if (top.score < 2) return null; // only weak, qualified matches
@@ -250,7 +272,8 @@
     const ex = AP_EXACT.get(toneKey(word)) || [];
     const lo = AP_LOOSE.get(loose(word)) || [];
     const seen = new Set();
-    return ex.concat(lo).filter((e) => (seen.has(e.id) ? false : seen.add(e.id)));
+    const all = ex.concat(lo).filter((e) => (seen.has(e.id) ? false : seen.add(e.id)));
+    return all.filter((e) => !e.extra).concat(all.filter((e) => e.extra)); // extra sources last
   }
 
   function hasAp(word) { return AP_LOOSE.has(loose(word)); }
@@ -283,8 +306,8 @@
   }
 
   root.ApataniLex = {
-    entries, dalCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, suggestEn, PREFER,
-    stats: () => ({ ta: TA.length, dal: dalCount, englishKeys: EN.size }),
+    entries, dalCount, extraCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, suggestEn, PREFER,
+    stats: () => ({ ta: TA.length, dal: dalCount, extra: extraCount, englishKeys: EN.size }),
     enKeys: () => Array.from(EN.keys()),
     apKeys: () => Array.from(AP_LOOSE.keys())
   };
