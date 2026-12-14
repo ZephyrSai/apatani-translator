@@ -110,7 +110,7 @@
           </div>
           <div id="ai-panel" class="ai-panel" hidden></div>
           <div id="gloss-panel" class="gloss-panel" hidden>
-            <div class="gloss-header"><span data-i18n="">Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar" data-i18n="">grammar</i><i class="src-inferred" data-i18n="">built by rule</i><i class="src-approx" data-i18n="">≈ nearest word</i><i class="src-ctx" data-i18n="">◆ chosen from context · ▾ other meanings</i><i class="src-unknown" data-i18n="">not found</i></span></div>
+            <div class="gloss-header"><span data-i18n="">Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar" data-i18n="">grammar</i><i class="src-inferred" data-i18n="">built by rule</i><i class="src-x-other" data-i18n="">older sources</i><i class="src-approx" data-i18n="">≈ nearest word</i><i class="src-ctx" data-i18n="">◆ chosen from context · ▾ other meanings</i><i class="src-unknown" data-i18n="">not found</i></span></div>
             <div id="gloss-chips" class="gloss-chips"></div>
             <ul id="notes" class="notes"></ul>
             <details class="correct-box">
@@ -137,9 +137,10 @@
         <div class="dict-controls">
           <input type="search" id="dict-search" placeholder="Search English or Apatani (either spelling)…" aria-label="Search the dictionary" data-i18n-ph="" data-i18n-aria="" />
           <select id="dict-src" aria-label="Source" data-i18n-aria="">
-            <option value="all" data-i18n="">Both dictionaries</option>
+            <option value="all" data-i18n="">All sources</option>
             <option value="TA">Tanw Aguñ</option>
             <option value="DAL">DAL 2009</option>
+            <option value="x" data-i18n="">Older sources (STEDT, Abraham 1987, Tanilogy)</option>
           </select>
           <label class="check"><input type="checkbox" id="dict-audio" /> <span data-i18n="">With recording</span></label>
         </div>
@@ -253,7 +254,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p data-i18n="h.footer1"><strong>Educational, non-commercial project.</strong> Not for commercial use, and not a substitute for a fluent speaker or a professional translator.</p>
-      <p data-i18n="h.footer2"><strong>Tanw Aguñ Studio</strong> runs in your browser; nothing is sent anywhere unless you turn on AI mode or download a model. Words come from the <em>Tanw Aguñ</em> dictionary (ALDC; CC BY 4.0) and the <em>Dictionary of the Apatani Language</em> (Apatani Language Project, 2009; educational use). Grammar follows Post &amp; Kanno (2013). Machine translation of Apatani is experimental: check important text with a fluent speaker.</p>
+      <p data-i18n="h.footer2"><strong>Tanw Aguñ Studio</strong> runs in your browser; nothing is sent anywhere unless you turn on AI mode or download a model. Words come from the <em>Tanw Aguñ</em> dictionary (ALDC; CC BY 4.0) and the <em>Dictionary of the Apatani Language</em> (Apatani Language Project, 2009; educational use), with older words from STEDT, P.&nbsp;T. Abraham's 1987 dictionary (CIIL) and the Tanilogy dataset, used with permission. Grammar follows Post &amp; Kanno (2013). Machine translation of Apatani is experimental: check important text with a fluent speaker.</p>
     </div>
   </footer>
 
@@ -264,7 +265,7 @@
   <script src="js/data/dal.js"></script>
   <script src="js/data/approx.js"></script>
   <script src="js/data/loans.js"></script>
-  <script>/* data used locally while permission to publish it is sought (local/, ignored by git) */ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) document.write('<script src="local/data/local.js" onerror="this.remove()"><\/script>');</script>
+  <script src="js/data/extra.js"></script>
   <script src="js/data/context.js"></script>
   <script src="js/data/semclass.js"></script>
   <script src="js/data/grammar.js"></script>

@@ -36,8 +36,10 @@
   const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
   const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", approx: "nearest word (≈)", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
 
-  // labels of extra sources (e.g. local data awaiting permission), from window.APATANI_EXTRA
-  const extraLabel = (src) => { const x = (window.APATANI_EXTRA || []).find((s) => s.id === src); return x ? x.label : ""; };
+  // the older sources (STEDT, Abraham 1987, Tanilogy) from window.APATANI_EXTRA: full and short labels
+  const extraSrc = (src) => (window.APATANI_EXTRA || []).find((s) => s.id === src);
+  const extraLabel = (src) => { const x = extraSrc(src); return x ? x.label : ""; };
+  const srcShort = (src) => src === "TA" ? "Tanw Aguñ" : src === "DAL" ? "DAL" : (extraSrc(src) || {}).short || String(src).replace(/^x-/, "");
 
   // ---------- header, theme, orthography ----------
   function applyTheme() { document.documentElement.setAttribute("data-theme", prefs.theme); }
@@ -283,7 +285,7 @@
       <p class="sm-head">${en ? esc(t("Apatani words for “{w}”", { w: w.lemma || w.en })) : t("Meanings of <b>{w}</b>", { w: esc(apSpell(w.ap)) })}</p>
       ${w.ctx ? `<p class="sm-why">${esc(t("Chosen because: {why}", { why: w.ctx }))}</p>` : ""}
       ${w.choices.map((c, k) => `<button type="button" class="sm-opt${c === cur ? " current" : ""}" data-k="${k}" role="menuitem">
-        <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(en ? c.sense : c.gloss)}</span>${c.src === "DAL" ? `<span class="sm-src">DAL</span>` : ""}</button>`).join("")}
+        <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(en ? c.sense : c.gloss)}</span>${c.src === "DAL" || /^x-/.test(c.src || "") ? `<span class="sm-src">${esc(srcShort(c.src))}</span>` : ""}</button>`).join("")}
       <p class="sm-foot">${t("Your pick is remembered with the other words in this sentence.")}</p>`;
     const rct = btn.getBoundingClientRect();
     senseMenu.hidden = false;
@@ -482,7 +484,9 @@
     const q = $("dict-search").value.trim();
     const src = $("dict-src").value, audioOnly = $("dict-audio").checked;
     let list;
-    if (!q) list = L.entries.filter((e) => e.src === "TA").slice().sort((a, b) => (b.f || 0) - (a.f || 0));
+    // no search: Tanw Aguñ by frequency, or the whole of the chosen source
+    if (!q) list = src === "all" || src === "TA" ? L.entries.filter((e) => e.src === "TA").slice().sort((a, b) => (b.f || 0) - (a.f || 0))
+      : L.entries.filter((e) => (src === "x" ? e.extra : e.src === src));
     else {
       const seen = new Set(); list = [];
       const add = (e) => { if (e && !seen.has(e.id)) { seen.add(e.id); list.push(e); } };
@@ -494,7 +498,7 @@
         if (L.loose(e.a).startsWith(qk) || (ql.length > 2 && new RegExp("\\b" + ql.replace(/[^\w\s]/g, "")).test(String(e.e).toLowerCase()))) add(e);
       }
     }
-    return list.filter((e) => (src === "all" || e.src === src) && (!audioOnly || e.au));
+    return list.filter((e) => (src === "all" || e.src === src || (src === "x" && e.extra)) && (!audioOnly || e.au));
   }
   function renderDictionary(reset) {
     if (reset) { dictResults = dictSearch(); dictShown = 0; $("dict-grid").innerHTML = ""; }
@@ -504,7 +508,7 @@
       const ex = (e.rec && e.rec.x) || [];
       return `<article class="dict-card">
         <div class="dict-head"><div>${apHTML(e.a, "dict-word")}</div>${e.au ? `<button type="button" class="icon-btn sm" data-au="${esc(e.au)}" title="Hear a native speaker">▶</button>` : ""}</div>
-        <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}"${e.extra ? ` title="${esc(e.extra.label)}"` : ""}>${e.src === "TA" ? "Tanw Aguñ" : e.src === "DAL" ? "DAL" : esc(String(e.src).replace(/^x-/, "")) + " · local"}</span></div>
+        <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}"${e.extra ? ` title="${esc(e.extra.label)}"` : ""}>${esc(srcShort(e.src))}</span></div>
         <p class="dict-gloss">${esc(e.e)}</p>
         ${ex.slice(0, 2).map(([a, en]) => `<p class="dict-ex">${esc(apSpell(a))}<br /><span>${esc(en)}</span></p>`).join("")}
       </article>`;
@@ -644,17 +648,19 @@
 
   function renderSources() {
     const st = L.stats();
+    const xCount = (id) => ((extraSrc(id) || {}).entries || []).length.toLocaleString();
     $("sources").innerHTML = `
       <p><b>Educational use.</b> This site is a free, non-commercial educational project for learners of Apatani. It is not an official translation service and is not affiliated with the Apatani Language Development Committee (ALDC), the Apatani Language Society or the dictionaries' authors. Please do not use it, or the data in it, commercially. If you are a rights holder and want something changed or removed, open an issue on the project's GitHub repository.</p>
       <p><b>Tanw Aguñ</b> — the ALDC Apatani dictionary by Tage Kanno, Hage Yaapa and others (language.apatani.org), ${st.ta.toLocaleString()} entries and 3,686 native-speaker recordings. Licence: CC BY 4.0.</p>
       <p><b>Dictionary of the Apatani Language</b> — Apatani Language Project, compiled by Pascal Bouchery with Apatani contributors (2009), ${st.dal.toLocaleString()} entries and ${((window.APATANI_DAL && window.APATANI_DAL.examples) || []).length.toLocaleString()} example sentences. Its notice allows private and educational, non-commercial use; this site is non-commercial.</p>
+      <p><b>Older sources</b>, used with the permission of their rights holders, and only when the two dictionaries above have no word (marked with a dotted pink line): <b>STEDT</b>, the Sino-Tibetan Etymological Dictionary and Thesaurus (James A. Matisoff, University of California, Berkeley), whose Apatani records are Sun's (1993) transcription of Abraham (1985) and Simon (1972), ${xCount("x-STEDT")} words; <b>P. T. Abraham (1987)</b>, <i>Apatani–English–Hindi Dictionary</i>, Central Institute of Indian Languages, Mysore, ${xCount("x-ABR87")} words read from a scan; and the <b>Tanilogy</b> language dataset on GitHub (Hari dialect), ${xCount("x-TNL")} words and ${((window.APATANI_EXTRA_EXAMPLES) || []).length.toLocaleString()} example sentences. Their spellings were converted to the ALDC alphabet, and their tone marks were not kept.</p>
       <p><b>Grammar</b> — Mark W. Post &amp; Tage Kanno (2013), “Apatani phonology and lexicon, with a special focus on tone”, <i>Himalayan Linguistics</i> 12(1); the DAL grammar notes; Tanw Aguñ.</p>
       <p><b>Nearest words and word classes</b> — WordNet 3.0, Princeton University (2006), for the synonyms and broader words marked ≈ and the word classes used to choose meanings by context (◆). WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</p>
       <p><b>Help train</b> — translations and recordings sent by speakers belong to them, and are used only as they agreed: for this free tool and for non-commercial educational and research use.</p>
       <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
       <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
-    $("lex-stats").textContent = t("{n} dictionary entries", { n: (st.ta + st.dal).toLocaleString() });
-    $("dict-count-badge").textContent = (st.ta + st.dal).toLocaleString();
+    $("lex-stats").textContent = t("{n} dictionary entries", { n: (st.ta + st.dal + (st.extra || 0)).toLocaleString() });
+    $("dict-count-badge").textContent = (st.ta + st.dal + (st.extra || 0)).toLocaleString();
   }
 
   // ---------- start ----------

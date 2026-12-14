@@ -24,7 +24,7 @@ window.APATANI_UI_HI = {
   "h.notice": "<strong>केवल शिक्षा के लिए, व्यावसायिक उपयोग के लिए नहीं।</strong> यह सीखने का एक साधन है, कोई आधिकारिक अनुवाद सेवा नहीं है, और इसका ALDC या अपातानी भाषा सोसाइटी (Apatani Language Society) से कोई संबंध नहीं है। शब्दकोश का डेटा उसके लेखकों का है और उनकी शर्तों पर यहाँ इस्तेमाल किया गया है।",
   "Sources and licences": "स्रोत और लाइसेंस",
   "h.footer1": "<strong>शैक्षिक, गैर-व्यावसायिक परियोजना।</strong> व्यावसायिक उपयोग के लिए नहीं, और किसी धाराप्रवाह बोलने वाले या पेशेवर अनुवादक की जगह नहीं।",
-  "h.footer2": "<strong>Tanw Aguñ Studio</strong> आपके ब्राउज़र में चलता है; जब तक आप AI मोड चालू न करें या कोई मॉडल डाउनलोड न करें, कुछ भी कहीं नहीं भेजा जाता। शब्द <em>Tanw Aguñ</em> शब्दकोश (ALDC; CC BY 4.0) और <em>Dictionary of the Apatani Language</em> (Apatani Language Project, 2009; शैक्षिक उपयोग) से लिए गए हैं। व्याकरण Post और Kanno (2013) के अनुसार है। अपातानी का मशीन अनुवाद अभी प्रयोग के दौर में है: ज़रूरी बातें किसी धाराप्रवाह बोलने वाले से जाँच लें।",
+  "h.footer2": "<strong>Tanw Aguñ Studio</strong> आपके ब्राउज़र में चलता है; जब तक आप AI मोड चालू न करें या कोई मॉडल डाउनलोड न करें, कुछ भी कहीं नहीं भेजा जाता। शब्द <em>Tanw Aguñ</em> शब्दकोश (ALDC; CC BY 4.0) और <em>Dictionary of the Apatani Language</em> (Apatani Language Project, 2009; शैक्षिक उपयोग) से लिए गए हैं, और कुछ पुराने शब्द STEDT, P.&nbsp;T. Abraham के 1987 के शब्दकोश (CIIL) और Tanilogy डेटासेट से, अनुमति के साथ। व्याकरण Post और Kanno (2013) के अनुसार है। अपातानी का मशीन अनुवाद अभी प्रयोग के दौर में है: ज़रूरी बातें किसी धाराप्रवाह बोलने वाले से जाँच लें।",
 
   // ---------- translator
   "Apatani": "अपातानी",
@@ -136,7 +136,9 @@ window.APATANI_UI_HI = {
   "Search the dictionary": "शब्दकोश में खोजें",
   "Search English or Apatani (either spelling)…": "अपातानी या अंग्रेज़ी में खोजें (अर्थ अंग्रेज़ी में हैं)…",
   "Source": "स्रोत",
-  "Both dictionaries": "दोनों शब्दकोश",
+  "All sources": "सभी स्रोत",
+  "Older sources (STEDT, Abraham 1987, Tanilogy)": "पुराने स्रोत (STEDT, Abraham 1987, Tanilogy)",
+  "older sources": "पुराने स्रोत",
   "With recording": "रिकॉर्डिंग वाले",
   "Show more": "और दिखाएँ",
   "Showing {n} of {m}": "{m} में से {n} दिख रहे हैं",
