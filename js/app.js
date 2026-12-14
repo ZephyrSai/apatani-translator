@@ -237,19 +237,69 @@
     const words = (r.rule && r.rule.words) || [];
     const panel = $("gloss-panel");
     panel.hidden = !words.length;
+    glossWords = words; glossDir = r.toApatani ? "en" : "ap";
     $("gloss-chips").innerHTML = words.map((w, i) => {
       const src = w.approx ? "approx" : w.inferred ? "inferred" : (w.src || "unknown");
-      const title = [SRC_LABEL[src] || src, w.approx && w.src ? "from " + (SRC_LABEL[w.src] || w.src) : "", w.note].filter(Boolean).join(" — ");
+      const title = [SRC_LABEL[src] || src, w.approx && w.src ? "from " + (SRC_LABEL[w.src] || w.src) : "", w.note, w.ctx ? "Context: " + w.ctx : ""].filter(Boolean).join(" — ");
       const au = w.au || (window.ApataniVoice && window.ApataniVoice.clipFor(w.ap));
-      return `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
-        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}</span></button>`;
+      const chip = `<button type="button" class="gchip src-${esc(src.split(/[:\s]/)[0])}${w.ctxChanged ? " g-ctx" : ""}" data-i="${i}" ${au ? `data-au="${esc(au)}"` : ""} title="${esc(title)}">
+        <span class="g-ap">${esc(apSpell(w.ap || ""))}${au ? " <i>▶</i>" : ""}</span><span class="g-en">${esc(w.en || "")}${w.approx ? ` <b class="g-approx">≈ ${esc(r.toApatani ? w.approx.via : apSpell(w.approx.via))}</b>` : ""}${w.ctxChanged ? ` <b class="g-ctxmark" title="Meaning chosen from the rest of the sentence">◆</b>` : ""}</span></button>`;
+      const many = w.choices && w.choices.length > 1;
+      return many ? `<span class="gwrap">${chip}<button type="button" class="g-more" data-more="${i}" aria-haspopup="true" aria-label="Other meanings of ${esc(w.ap)}" title="Other meanings">▾</button></span>` : chip;
     }).join("");
     const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])];
     $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
     $("correct-en").value = r.toApatani ? (r.english || r.src) : r.english;
     $("correct-ap").value = r.toApatani ? r.ap : r.src;
   }
-  $("gloss-chips").addEventListener("click", (e) => { const b = e.target.closest(".gchip[data-au]"); if (b) window.ApataniVoice.playClip(b.dataset.au).catch((err) => toast(err.message)); });
+  $("gloss-chips").addEventListener("click", (e) => {
+    const m = e.target.closest(".g-more");
+    if (m) { openSenseMenu(m, +m.dataset.more); return; }
+    const b = e.target.closest(".gchip[data-au]"); if (b) window.ApataniVoice.playClip(b.dataset.au).catch((err) => toast(err.message));
+  });
+
+  // ---------- other meanings (context) ----------
+  // Words with several meanings get a ▾ menu. Picking one is remembered with the words around it
+  // (ApataniContext.remember) and wins the next time those words appear together.
+  let glossWords = [], glossDir = "en";
+  const senseMenu = document.createElement("div");
+  senseMenu.id = "sense-menu"; senseMenu.className = "sense-menu"; senseMenu.hidden = true; senseMenu.setAttribute("role", "menu");
+  document.body.appendChild(senseMenu);
+  function closeSenseMenu() { senseMenu.hidden = true; }
+  function openSenseMenu(btn, i) {
+    const w = glossWords[i];
+    if (!w || !w.choices) return;
+    const X = window.ApataniContext;
+    const en = glossDir === "en";
+    const cur = en ? w.choices[0] : w.choices.find((c) => w.entry && c.a === w.entry.a && c.e === w.entry.e) || w.choices[0];
+    senseMenu.innerHTML = `
+      <p class="sm-head">${en ? `Apatani words for “${esc(w.lemma || w.en)}”` : `Meanings of <b>${esc(apSpell(w.ap))}</b>`}</p>
+      ${w.ctx ? `<p class="sm-why">Chosen because: ${esc(w.ctx)}</p>` : ""}
+      ${w.choices.map((c, k) => `<button type="button" class="sm-opt${c === cur ? " current" : ""}" data-k="${k}" role="menuitem">
+        <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(en ? c.sense : c.gloss)}</span>${c.src === "DAL" ? `<span class="sm-src">DAL</span>` : ""}</button>`).join("")}
+      <p class="sm-foot">Your pick is remembered with the other words in this sentence.</p>`;
+    const rct = btn.getBoundingClientRect();
+    senseMenu.hidden = false;
+    const left = Math.min(window.scrollX + rct.left, window.scrollX + document.documentElement.clientWidth - senseMenu.offsetWidth - 8);
+    senseMenu.style.left = Math.max(8, left) + "px";
+    senseMenu.style.top = (window.scrollY + rct.bottom + 4) + "px";
+    senseMenu.onclick = (e) => {
+      const o = e.target.closest(".sm-opt");
+      if (!o) return;
+      const c = w.choices[+o.dataset.k];
+      const others = glossWords.filter((x) => x !== w);
+      const ctxWords = en
+        ? X.words(others.map((x) => x.en || "").join(" "))
+        : X.words(others.map((x) => x.en || "").join(" ")).concat(others.map((x) => x.key).filter(Boolean));
+      X.remember(glossDir, en ? X.stem(w.lemma || w.en) : w.key, { a: c.a, e: c.e }, ctxWords);
+      closeSenseMenu();
+      toast(`Using “${apSpell(c.a)}” = ${en ? c.sense : c.gloss}. Remembered for sentences like this.`);
+      translate();
+    };
+    const first = senseMenu.querySelector(".sm-opt"); if (first) first.focus();
+  }
+  document.addEventListener("click", (e) => { if (!senseMenu.hidden && !e.target.closest("#sense-menu, .g-more")) closeSenseMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSenseMenu(); });
 
   $("correct-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -548,6 +598,12 @@
     $("ai-on").checked = AI.isEnabled();
     $("ai-on").disabled = !AI.getKey();
     $("offline-on").checked = !!prefs.offlineModels;
+    const X = window.ApataniContext;
+    if (X) {
+      $("ctx-on").checked = prefs.context !== false;
+      const st = X.stats(), n = Object.keys(X.memory()).length;
+      $("ctx-stats").textContent = `${st.examples.toLocaleString()} example sentences and ${st.classes.toLocaleString()} WordNet word classes. ${n ? `You have picked meanings for ${n} word${n === 1 ? "" : "s"}.` : "You have not picked any meanings yet."}`;
+    }
   }
   $("ai-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -559,6 +615,9 @@
   $("ai-remove").addEventListener("click", () => { window.ApataniAI.clearKey(); renderSettings(); renderLangBar(); toast("Key removed from this browser."); });
   $("ai-on").addEventListener("change", (e) => { window.ApataniAI.setEnabled(e.target.checked); renderLangBar(); });
   $("offline-on").addEventListener("change", (e) => { prefs = S.savePrefs({ offlineModels: e.target.checked }); });
+  if (window.ApataniContext) window.ApataniContext.setEnabled(prefs.context !== false);
+  $("ctx-on").addEventListener("change", (e) => { prefs = S.savePrefs({ context: e.target.checked }); window.ApataniContext.setEnabled(e.target.checked); toast(e.target.checked ? "Context is on." : "Context is off: each word gets its most common meaning."); });
+  $("ctx-forget").addEventListener("click", () => { if (!confirm("Forget every meaning you picked?")) return; window.ApataniContext.forget(); renderSettings(); toast("Forgotten."); });
 
   $("check-support").addEventListener("click", async () => {
     const t = $("support-table");
@@ -583,7 +642,7 @@
       <p><b>Tanw Aguñ</b> — the ALDC Apatani dictionary by Tage Kanno, Hage Yaapa and others (language.apatani.org), ${st.ta.toLocaleString()} entries and 3,686 native-speaker recordings. Licence: CC BY 4.0.</p>
       <p><b>Dictionary of the Apatani Language</b> — Apatani Language Project, compiled by Pascal Bouchery with Apatani contributors (2009), ${st.dal.toLocaleString()} entries and ${((window.APATANI_DAL && window.APATANI_DAL.examples) || []).length.toLocaleString()} example sentences. Its notice allows private and educational, non-commercial use; this site is non-commercial.</p>
       <p><b>Grammar</b> — Mark W. Post &amp; Tage Kanno (2013), “Apatani phonology and lexicon, with a special focus on tone”, <i>Himalayan Linguistics</i> 12(1); the DAL grammar notes; Tanw Aguñ.</p>
-      <p><b>Nearest words</b> — WordNet 3.0, Princeton University (2006), for the synonyms and broader words marked ≈. WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</p>
+      <p><b>Nearest words and word classes</b> — WordNet 3.0, Princeton University (2006), for the synonyms and broader words marked ≈ and the word classes used to choose meanings by context (◆). WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</p>
       <p><b>Help train</b> — translations and recordings sent by speakers belong to them, and are used only as they agreed: for this free tool and for non-commercial educational and research use.</p>
       <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
       <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;

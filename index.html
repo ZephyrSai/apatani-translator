@@ -106,7 +106,7 @@
           </div>
           <div id="ai-panel" class="ai-panel" hidden></div>
           <div id="gloss-panel" class="gloss-panel" hidden>
-            <div class="gloss-header"><span>Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar">grammar</i><i class="src-inferred">built by rule</i><i class="src-approx">≈ nearest word</i><i class="src-unknown">not found</i></span></div>
+            <div class="gloss-header"><span>Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar">grammar</i><i class="src-inferred">built by rule</i><i class="src-approx">≈ nearest word</i><i class="src-ctx">◆ chosen from context · ▾ other meanings</i><i class="src-unknown">not found</i></span></div>
             <div id="gloss-chips" class="gloss-chips"></div>
             <ul id="notes" class="notes"></ul>
             <details class="correct-box">
@@ -227,6 +227,13 @@
             <li><b>Apatani phone recogniser</b>: about 77 MB. Needed for speaking Apatani into the translator.</li>
           </ul>
         </div>
+        <div class="card">
+          <div class="section-head"><h2>Context</h2>
+            <p>Many Apatani words share a spelling, and many English words have several Apatani equivalents. The translator chooses by the rest of the sentence: qualifiers in the dictionary (“wash, esp. clothing”), the dictionaries’ example sentences, word classes (animal, food, body…), tone marks when you type them, and the meanings you picked before. No AI and no network.</p></div>
+          <label class="check"><input type="checkbox" id="ctx-on" /> Choose meanings from context</label>
+          <p class="fine" id="ctx-stats"></p>
+          <button type="button" id="ctx-forget" class="text-btn danger">Forget the meanings I picked</button>
+        </div>
         <div class="card wide-card">
           <div class="section-head row-between"><div><h2>What works in this browser</h2><p>Translation and speech support for each language on this device.</p></div><button type="button" id="check-support" class="secondary-btn">Check</button></div>
           <div class="table-wrap"><table class="data-table" id="support-table"></table></div>
@@ -252,10 +259,13 @@
   <script src="js/data/lexicon.js"></script>
   <script src="js/data/dal.js"></script>
   <script src="js/data/approx.js"></script>
+  <script src="js/data/context.js"></script>
+  <script src="js/data/semclass.js"></script>
   <script src="js/data/grammar.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/orthography.js"></script>
   <script src="js/core/lexindex.js"></script>
+  <script src="js/core/context.js"></script>
   <script src="js/core/numbers.js"></script>
   <script src="js/core/en2ap.js"></script>
   <script src="js/core/ap2en.js"></script>

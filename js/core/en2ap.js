@@ -582,6 +582,30 @@
     return { toks, segs };
   }
 
+  // ------------------------------------------------------------------ context
+  // The content words of the sentence being translated (ApataniContext), so that a word with
+  // several Apatani equivalents is chosen by what surrounds it. withFocus() weights the word that
+  // matters most for one choice: the object for a verb, the noun for an adjective.
+  let CTX = null;
+  const XC = () => root.ApataniContext;
+  function sentenceContext(toks) {
+    if (!XC()) return null;
+    return XC().enContext(toks.filter((t) => !has(t, "Determiner") && !has(t, "Preposition")).map((t) => (t.lemma || t.n)));
+  }
+  function withFocus(words, fn) {
+    if (!CTX || !XC()) return fn();
+    const saved = CTX;
+    CTX = XC().enContext([...saved.words.keys()], words.filter(Boolean));
+    try { return fn(); } finally { CTX = saved; }
+  }
+  const npWord = (np) => np && (np.head ? (np.head.lemma || (np.head.tok && np.head.tok.n) || np.head.pron) : null);
+  /** Keep the word-choice details (context reason, other meanings, ≈) when a word is inflected. */
+  const carry = (w) => (w ? { ctx: w.ctx, ctxChanged: w.ctxChanged, lemma: w.lemma, choices: w.choices, approx: w.approx } : {});
+  /** Other Apatani words for this English word, for the "other meanings" menu. */
+  function choicesOf(lemma, pos) {
+    return L.en(lemma, pos, CTX).slice(0, 6).map((c) => ({ a: c.a, e: c.entry.e, sense: c.sense, src: c.src }));
+  }
+
   // ------------------------------------------------------------------ lexical choice
   const OUT_SRC = { TA: "dictionary", DAL: "DAL dictionary", grammar: "grammar", memory: "phrasebook", name: "name", loan: "loan", number: "number", unknown: "unknown", inferred: "inferred" };
 
@@ -590,17 +614,17 @@
   function lexNoun0(head) {
     const tok = head.tok, lemma = head.lemma;
     if (!tok) return null;
-    if ((tok.cap && tok._mid) || has(tok, "Person") || has(tok, "Place") || has(tok, "Organization") || (has(tok, "ProperNoun") && !L.best(lemma, "n"))) {
+    if ((tok.cap && tok._mid) || has(tok, "Person") || has(tok, "Place") || has(tok, "Organization") || (has(tok, "ProperNoun") && !L.best(lemma, "n", CTX))) {
       return W(tok.text.replace(/'s$/i, ""), tok.text, "name", "name");
     }
     if (DAYS.has(lemma)) return W(cap(lemma), lemma, "loan", "noun", "English day/month name (used as a loan)");
     const tries = [lemma, EN_SYNONYMS[lemma], singular(lemma)].filter(Boolean);
     for (const l of tries) {
       const br = BRIDGE[l + "|n"];
-      const b = L.best(l, "n");
-      if (b && b.entry.p === "n") return W(b.a, l, b.src, "noun", b.sense, { au: b.entry.au, alts: L.en(l, "n").slice(1, 4).map((c) => c.a) });
+      const b = L.best(l, "n", CTX);
+      if (b && b.entry.p === "n") return W(b.a, l, b.src, "noun", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "n"), au: b.entry.au, alts: L.en(l, "n", CTX).slice(1, 4).map((c) => c.a) });
       if (br) return W(br[0], l, "DAL", "noun", br[1]);
-      if (b) return W(b.a, l, b.src, "noun", b.sense, { au: b.entry.au });
+      if (b) return W(b.a, l, b.src, "noun", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     }
     if (LOANS.has(lemma)) return W(lemma, lemma, "loan", "noun", "English loan (Apatani speakers use it as is)");
     return null;
@@ -608,18 +632,18 @@
 
   function lexVerb0(lemma, particle) {
     if (particle) {
-      const b = L.best(lemma + " " + particle.n, "v");
-      if (b && b.exact) return W(b.a, lemma + " " + particle.n, b.src, "verb", b.sense, { au: b.entry.au });
+      const b = L.best(lemma + " " + particle.n, "v", CTX);
+      if (b && b.exact) return W(b.a, lemma + " " + particle.n, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     }
     const tries = [lemma, EN_SYNONYMS[lemma]].filter(Boolean);
     for (const l of tries) {
       const br = BRIDGE[l + "|v"];
       if (br && !L.PREFER[l + "|v"]) return W(br[0], l, "DAL", "verb", br[1]);
-      const b = L.best(l, "v");
-      if (b && (b.entry.p === "v" || b.exact)) return W(b.a, l, b.src, "verb", b.sense, { au: b.entry.au, alts: L.en(l, "v").slice(1, 4).map((c) => c.a) });
+      const b = L.best(l, "v", CTX);
+      if (b && (b.entry.p === "v" || b.exact)) return W(b.a, l, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "v"), au: b.entry.au, alts: L.en(l, "v", CTX).slice(1, 4).map((c) => c.a) });
     }
     // light verb: "do X" with a noun ("work" -> work + do)
-    const n = L.best(lemma, "n");
+    const n = L.best(lemma, "n", CTX);
     const mw = "mw";
     if (n && n.exact) return W(n.a + " " + mw, lemma, n.src, "verb", n.sense + " + mw 'do'", { inferred: true });
     return null;
@@ -631,12 +655,12 @@
     if ((comparative || superlative) && lemma === tok.n) lemma = adjBase(tok.n) || lemma;
     const tries = [lemma, EN_SYNONYMS[lemma], adjBase(tok.n)].filter(Boolean);
     for (const l of tries) {
-      const b = L.best(l, "adj");
-      if (b) return W(superlative ? b.a + " " + FW.very.form : b.a, l, b.src, "adj", b.sense + (superlative ? " + anoo 'very' (Apatani has no superlative suffix in our sources)" : ""), { comparative, superlative, au: b.entry.au });
+      const b = L.best(l, "adj", CTX);
+      if (b) return W(superlative ? b.a + " " + FW.very.form : b.a, l, b.src, "adj", b.sense + (superlative ? " + anoo 'very' (Apatani has no superlative suffix in our sources)" : ""), { comparative, superlative, ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "adj"), au: b.entry.au });
     }
     // participles used as adjectives: try the verb
-    const v = L.best(lemma, "v");
-    if (v) return W(v.a, lemma, v.src, "adj", v.sense, { au: v.entry.au });
+    const v = L.best(lemma, "v", CTX);
+    if (v) return W(v.a, lemma, v.src, "adj", v.sense, { ctx: v.ctxWhy, ctxChanged: v.ctxChanged, au: v.entry.au });
     return null;
   }
   function adjBase(w) {
@@ -655,8 +679,8 @@
     const lemma = tok.n;
     const special = { very: FW.very.form, again: FW.again.form, only: FW.only.form, also: FW.also.form, quickly: "aga", fast: "aga", soon: "aga" };
     if (special[lemma]) return W(special[lemma], lemma, "grammar", "adv");
-    const b = L.best(lemma, "adv") || L.best(lemma.replace(/ly$/, ""), "adv") || L.best(lemma.replace(/ly$/, ""), "adj");
-    if (b) return W(b.a, lemma, b.src, "adv", b.sense, { au: b.entry.au });
+    const b = L.best(lemma, "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adj", CTX);
+    if (b) return W(b.a, lemma, b.src, "adv", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     return null;
   }
 
@@ -870,7 +894,7 @@
     // relative clause (subject relatives: head + object + verb-nwñ)
     if (np.rel) out.push(...genRelative(np.rel, ctx));
     // adjectives follow the noun
-    np.adjs.forEach((a) => { if (np.very) out.push(W(FW.very.form, "very", "grammar", "adv")); out.push(lexAdj(a) || unknown(a.n, "adj")); });
+    np.adjs.forEach((a) => { if (np.very) out.push(W(FW.very.form, "very", "grammar", "adv")); out.push(withFocus([npWord(np)], () => lexAdj(a)) || unknown(a.n, "adj")); });
     // numbers / quantifiers
     if (np.num != null) {
       const lemma = np.head && np.head.lemma;
@@ -1068,7 +1092,7 @@
       return out;
     }
     const lemma = verbLemma0 === "have" ? "have" : verbLemma0;
-    let vw = lexVerb(lemma, v.particle);
+    let vw = withFocus([npWord(cl.obj)], () => lexVerb(lemma, v.particle));
     if (!vw && lemma === "be") vw = W("sw", "be", "grammar", "verb");
     if (!vw) { out.push(unknown(v.main.text, "verb")); appendStray(cl, out); if (complOut) out.push(...complOut, W("la", "that", "grammar", "comp")); return out; }
 
@@ -1080,14 +1104,14 @@
     if (lemma === "rain") { out.length = Math.max(0, out.length); }
     const ictx = { person, conj, type, benefactive: false, forMe: benefactiveMe, giveMe: giveMe && lemma === "give", future: cl.time.some((t) => t.key === "tomorrow" || t.key === "later" || t.key === "tomorrow morning"), letPerson: v.letSubj ? personOf(v.letSubj) : null };
     if (ctx.purpose) {
-      out.push(W(attach(vw.ap, "pa"), vw.en, vw.src, "verb", (vw.note || "") + " + -pa 'in order to'", { au: vw.au }));
+      out.push(W(attach(vw.ap, "pa"), vw.en, vw.src, "verb", (vw.note || "") + " + -pa 'in order to'", { ...carry(vw), au: vw.au }));
       return out;
     }
     if (ctx.nominalize) {
       const neg = v.neg ? "ma" : "";
       let stem = vw.ap;
       if (v.modal === "can") stem = attach(stem, "lakeñ");
-      out.push(W(attach(attach(stem, neg), "nwñ"), vw.en + " (who/which …)", vw.src, "verb", (vw.note || "") + " + -nwñ (relative clause, DAL -niin)", { au: vw.au }));
+      out.push(W(attach(attach(stem, neg), "nwñ"), vw.en + " (who/which …)", vw.src, "verb", (vw.note || "") + " + -nwñ (relative clause, DAL -niin)", { ...carry(vw), au: vw.au }));
       return out;
     }
     if (ctx.condition || ctx.linker) {
@@ -1095,7 +1119,7 @@
       const neg = v.neg ? "ma" : "";
       const suffix = { if: "", when: "fi", while: "fi", after: "la", and: "la", although: "" }[ctx.linker] || "";
       const verbForm = attach(attach(form, neg), suffix);
-      out.push(W(verbForm, vw.en, vw.src, "verb", vw.note, { au: vw.au }));
+      out.push(W(verbForm, vw.en, vw.src, "verb", vw.note, { ...carry(vw), au: vw.au }));
       if (complOut) out.push(...complOut);
       return out;
     }
@@ -1104,7 +1128,7 @@
       out.unshift(...genNP(v.letSubj, "acc", ctx));
     }
     const inf = inflect(vw.ap, Object.assign({}, v, { tense: v.tense || (v.modal === "will" ? "fut" : null) }), ictx);
-    out.push(W(inf.form, vw.en, vw.src, "verb", [vw.note, inf.parts.map((p) => "-" + p.s + " " + p.gloss).join(", ")].filter(Boolean).join(" · "), { au: vw.au, parts: inf.parts, root: vw.ap, inferred: vw.inferred }));
+    out.push(W(inf.form, vw.en, vw.src, "verb", [vw.note, inf.parts.map((p) => "-" + p.s + " " + p.gloss).join(", ")].filter(Boolean).join(" · "), { ...carry(vw), au: vw.au, parts: inf.parts, root: vw.ap, inferred: vw.inferred }));
     if (complOut) { out.push(W(",", "", "grammar", "punct")); out.push(...complOut); out.push(W("la", "that", "grammar", "comp", "complementiser la (DAL)")); }
     appendStray(cl, out);
     return out;
@@ -1163,7 +1187,7 @@
     // adjective predicate: adjectives behave as stative verbs (DAL kayeyado, pulumane, ayasiido)
     if (cl.predAdj || cl.wh === "howAdj") {
       const tok = cl.predAdj || cl.whAdj;
-      const aw = tok ? (lexAdj(tok) || unknown(tok.n, "adj")) : null;
+      const aw = tok ? withFocus([npWord(cl.subj), cl.subj && cl.subj.pron && cl.subj.pron.n], () => lexAdj(tok) || unknown(tok.n, "adj")) : null;
       if (cl.than) out.push(...genNP(cl.than, "acc", ctx));
       if (cl.very) out.push(W(FW.very.form, "very", "grammar", "adv"));
       if (cl.wh === "how" || cl.wh === "howAdj") out.push(W(FW.how.form, "how", "grammar", "wh"));
@@ -1175,7 +1199,7 @@
         else if (past) suf = conj ? "to" : "ne";
         else if (v.modal === "will" || v.tense === "fut") suf = conj && person === "1sg" ? (syllables(stem) <= 1 ? "ci" : "tafi") : (syllables(stem) <= 1 ? "kiñdo" : "keñdo");
         else suf = (type === "stmt" && person[0] === "1") ? "du" : "do";
-        out.push(W(attach(stem, suf), aw.en, aw.src, "adj", (aw.note || "") + " · adjective used as a stative verb" + (cl.than ? " · -ya 'more than'" : ""), { au: aw.au }));
+        out.push(W(attach(stem, suf), aw.en, aw.src, "adj", (aw.note || "") + " · adjective used as a stative verb" + (cl.than ? " · -ya 'more than'" : ""), { ...carry(aw), au: aw.au }));
       } else if (aw) out.push(aw);
       if (q) out.push(W("ha", "?", "grammar", "q"));
       return out;
@@ -1240,6 +1264,7 @@
 
     // mark capitalised words in mid-sentence as likely names
     sent.toks.forEach((t, k) => { t._mid = k > 0 && t.cap; });
+    CTX = sentenceContext(sent.toks);
     const { toks, segs } = segment(sent);
     const pieces = [];
     let prevSubj = null;
@@ -1335,6 +1360,8 @@
     const apx = content.filter((w) => w.approx);
     result.approx = apx.map((w) => ({ en: w.en, via: w.approx.via, rel: w.approx.rel, ap: w.ap }));
     if (apx.length) result.notes.push("Approximated with the nearest dictionary word (marked ≈): " + [...new Set(apx.map((w) => `${w.en} → ${w.approx.via}`))].join(", ") + ".");
+    const byCtx = content.filter((w) => w.ctxChanged);
+    if (byCtx.length) result.notes.push("Chosen from the rest of the sentence: " + byCtx.map((w) => `${w.en} → ${w.ap.split(" ")[0]} (not ${w.ctxChanged}): ${w.ctx}`).join("; ") + ". Tap ▾ on a word to pick another meaning.");
     const loans = content.filter((w) => w.src === "loan").map((w) => w.en);
     if (loans.length) result.notes.push("Kept as English loanwords: " + [...new Set(loans)].join(", ") + ".");
     if (unk.length) result.notes.push("Not found in the dictionaries: " + [...new Set(result.unknown)].join(", ") + ". Shown in ⟨brackets⟩.");

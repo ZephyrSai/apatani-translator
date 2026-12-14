@@ -232,6 +232,8 @@
     if (pref) return pref;
     let g = L.shortGloss(entry).toLowerCase();
     g = g.replace(/^to /, "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    // drop qualifiers: "tail, of any animal" -> "tail", "wash, esp. clothing" -> "wash"
+    g = g.replace(/,\s*(?:esp\.?|especially|usually|of|as of|as with|as in|as|for|in|on|with|by|from)\b.*$/, "").trim();
     return g;
   }
 
@@ -386,8 +388,10 @@
       const top = an[0];
       // 'lo' in mid-sentence is the instrumental postposition, not the question particle
       if (top.kind === "part" && top.fw.q === "tag" && !final) { items.push({ kind: "case", fw: { kind: "case", cs: "ins", en: "with" }, word: bare }); continue; }
-      items.push(Object.assign({}, top, { alts: an.slice(1, 5), final }));
+      items.push(Object.assign({}, top, { alts: an.slice(1, 9), final }));
     }
+    // choose between meanings of the same spelling by the rest of the sentence
+    if (root.ApataniContext) root.ApataniContext.disambiguateAp(items);
     return items;
   }
 
@@ -922,6 +926,19 @@
     return "grammar";
   }
 
+  /** The chosen reading and the other meanings of the same root, for the "other meanings" menu. */
+  function otherMeanings(it) {
+    const key = L.loose(it.entry.a), seen = new Set(), out = [];
+    [it].concat(it.alts || []).forEach((a) => {
+      if (a.kind !== "lex" || !a.entry || L.loose(a.entry.a) !== key) return;
+      const g = glossItem(a);
+      if (seen.has(g)) return;
+      seen.add(g);
+      out.push({ a: a.entry.a, e: a.entry.e, gloss: g, src: a.entry.src });
+    });
+    return out.length > 1 ? out : null;
+  }
+
   // ------------------------------------------------------------------ public API
   function translate(text, opts) {
     opts = opts || {};
@@ -935,7 +952,12 @@
         note: i.kind === "lex" ? (i.entry.e + (i.sufs && i.sufs.length ? " · root " + i.entry.a + " + " + i.sufs.map((x) => "-" + x.f + " (" + x.g + ")").join(" ") : "")) : (i.fw ? i.fw.en : ""),
         au: i.entry && !(i.sufs || []).length && !i.approx ? i.entry.au : null,
         approx: i.approx ? { via: i.entry ? i.entry.a + ((i.sufs || []).length ? "-" + i.sufs.map((x) => x.f).join("-") : "") : i.approx.to } : null,
-        alts: (i.alts || []).filter((a) => a.entry).slice(0, 3).map((a) => glossItem(a))
+        alts: (i.alts || []).filter((a) => a.entry).slice(0, 3).map((a) => glossItem(a)),
+        key: i.kind === "lex" ? L.loose(i.entry.a) : null,
+        entry: i.kind === "lex" ? { a: i.entry.a, e: i.entry.e } : null,
+        ctx: i.context ? i.context.why : null,
+        ctxChanged: i.context && i.context.from ? i.context.from : null,
+        choices: i.kind === "lex" ? otherMeanings(i) : null
       }));
       let en;
       if (mem) en = mem.en;
@@ -954,6 +976,8 @@
     result.approx = apx.map((w) => ({ ap: w.ap, via: w.approx.via, en: w.en }));
     if (apx.length) result.notes.push("Not in the dictionaries, read as the nearest spelling (marked ≈): " + [...new Set(apx.map((w) => `${w.ap} → ${w.approx.via}`))].join(", ") + ". Check these with a speaker.");
     if (unk.length) result.notes.push("Not recognised: " + [...new Set(result.unknown)].join(", ") + ". Shown as they are, in ⟨brackets⟩.");
+    const byCtx = content.filter((w) => w.ctxChanged);
+    if (byCtx.length) result.notes.push("Meaning chosen from the rest of the sentence: " + byCtx.map((w) => `${w.ap} = ${w.en} (not ${w.ctxChanged}): ${w.ctx}`).join("; ") + ". Tap ▾ on a word to pick another meaning.");
     return result;
   }
 

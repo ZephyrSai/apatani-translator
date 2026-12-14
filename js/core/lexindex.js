@@ -150,28 +150,38 @@
     return -3;
   }
 
-  /** Ranked Apatani candidates for an English lemma. pos: "n" | "v" | "adj" | "adv" | null. */
-  function en(lemma, pos) {
+  /**
+   * Ranked Apatani candidates for an English lemma. pos: "n" | "v" | "adj" | "adv" | null.
+   * ctx (optional, from ApataniContext.enContext) lets the rest of the sentence move a sense up:
+   * "wash" + "clothes" prefers the entry glossed "to wash, esp. clothing".
+   */
+  function en(lemma, pos, ctx) {
     const key = String(lemma || "").toLowerCase().trim();
     const list = EN.get(key) || [];
     const pref = PREFER[key + "|" + pos];
+    const X = ctx && root.ApataniContext;
     const out = list.map((r) => {
       let score = r.s + posOk(pos, r.e.p) + Math.log2(1 + (r.e.f || 0)) * 0.6 + (r.e.au ? 0.3 : 0);
       if (pref && r.e.a === pref) score += PREFER_BONUS + (r.e.src === "TA" ? 1 : 0);
-      return { a: r.e.a, entry: r.e, sense: r.sense, score, exact: r.exact, src: r.e.src };
+      const b = X ? X.enBonus(key, r, ctx) : null;
+      return { a: r.e.a, entry: r.e, sense: r.sense, base: score, score: score + (b ? b.bonus : 0), ctxWhy: b ? b.why : null, exact: r.exact, src: r.e.src };
     });
     // a curated form that only exists as a sub-sense still wins
     if (pref && !out.some((c) => c.a === pref && c.src === "TA")) {
       const e = entries.find((x) => x.a === pref && x.src === "TA");
-      if (e) out.push({ a: e.a, entry: e, sense: e.e, score: PREFER_BONUS + 20, exact: true, src: "TA" });
+      if (e) out.push({ a: e.a, entry: e, sense: e.e, base: PREFER_BONUS + 20, score: PREFER_BONUS + 20, exact: true, src: "TA" });
     }
     out.sort((x, y) => y.score - x.score);
+    if (X && out.length > 1) {
+      const plain = out.reduce((m, c) => (c.base > m.base ? c : m), out[0]);
+      if (plain.a !== out[0].a && out[0].ctxWhy) out[0].ctxChanged = plain.a;
+    }
     const seen = new Set();
     return out.filter((c) => (seen.has(c.a) ? false : seen.add(c.a)));
   }
 
-  function best(lemma, pos) {
-    const c = en(lemma, pos);
+  function best(lemma, pos, ctx) {
+    const c = en(lemma, pos, ctx);
     if (!c.length) return null;
     const top = c[0];
     if (top.score < 2) return null; // only weak, qualified matches

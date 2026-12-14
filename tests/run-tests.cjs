@@ -46,6 +46,16 @@ const approxEn = [["I bought an automobile.", "automobile", "car"], ["The old ma
 const approxAp = [["Ajii yasu tandu.", "yasu", "yasi"]];
 const bracketed = [["en", "I saw a giraffe.", "⟨giraffe⟩"], ["ap", "Qo xyzwq dwdu.", "⟨xyzwq⟩"]];
 
+// Context: the same English word gets the Apatani word whose gloss fits the rest of the sentence,
+// and an Apatani spelling with several meanings is read by its neighbours and its tone marks.
+const ctxEn = [
+  ["Wash the clothes.", "ase"], ["Wash your hands.", "yasw'"], ["She washed the pot.", "árè"],
+  ["Cut the meat.", "har"], ["Cut the bushes.", "te'"], ["Cut the cloth with scissors.", "ce'"],
+  ["The house is old.", "xu"], ["She is old.", "misi"], ["The old woman is my grandmother.", "misi"],
+  ["Open your eyes.", "pyo"], ["Open the door.", "Afe' mi giko'to."], ["The food is hot.", "wdw"], ["The weather is hot.", "habun"]
+];
+const ctxAp = [["Akì hw áamì mi kado.", "The dog sees the cat."], ["Qo ami' mi kado.", "I see the eye."], ["Akì hw ami mi kado.", "The dog sees the tail."]];
+
 let fail = 0, pass = 0;
 const check = (dir, src, want, got) => {
   if (want == null || got === want) { pass++; return; }
@@ -69,6 +79,12 @@ for (const [dir, s, want] of bracketed) {
   const got = (dir === "en" ? EN.translate(s) : AP.translate(s, { noMemory: true })).text;
   if (got.includes(want)) pass++; else { fail++; console.log(`FAIL bracket ${dir}  ${s}  want ${want} in: ${got}`); }
 }
+
+for (const [s, want] of ctxEn) {
+  const got = EN.translate(s).text;
+  if (got.includes(want)) pass++; else { fail++; console.log(`FAIL context en  ${s}  want …${want}… got: ${got}`); }
+}
+for (const [s, want] of ctxAp) check("context ap", s, want, AP.translate(s, { noMemory: true }).text);
 
 // Round trip: every English→Apatani output should come back with no unanalysed Apatani words.
 for (const [s] of en2ap) {

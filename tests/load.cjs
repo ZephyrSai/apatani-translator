@@ -6,7 +6,8 @@ function load(extra) {
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
   const files = ["js/vendor/compromise.min.js", "js/data/grammar.js", "js/data/lexicon.js", "js/data/dal.js", "js/data/approx.js",
-    "js/core/lexindex.js", "js/core/numbers.js", "js/core/en2ap.js", "js/core/ap2en.js"].concat(extra || []);
+    "js/data/context.js", "js/data/semclass.js",
+    "js/core/lexindex.js", "js/core/context.js", "js/core/numbers.js", "js/core/en2ap.js", "js/core/ap2en.js"].concat(extra || []);
   for (const f of files) {
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p)) continue;
