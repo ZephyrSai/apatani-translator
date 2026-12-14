@@ -532,7 +532,7 @@
         <p class="fine" id="tr-size">Preparing the file…</p>
         <div class="tr-send-opts">
           ${CFG.formsubmit ? `<div class="tr-send-opt"><button type="button" class="primary-btn" id="tr-direct">Send directly</button>
-            <p class="fine">Sends the file by email through FormSubmit, a free form service. A page may ask you to tick “I'm not a robot”. Files up to 10 MB.</p></div>` : ""}
+            <p class="fine">Sends the file by email through FormSubmit, a free form service. A page may ask you to tick “I'm not a robot”. Files up to 10 MB. It can take up to a minute; if you see an error page, come back here and try again, or use “Send by email or WhatsApp”. Your work counts as sent only once you are back here.</p></div>` : ""}
           <div class="tr-send-opt"><button type="button" class="${CFG.formsubmit ? "secondary-btn" : "primary-btn"}" id="tr-share">Send by email or WhatsApp</button>
             <p class="fine">Opens your phone's share menu with the file attached${email ? `. Send it to <b>${esc(email)}</b> <button type="button" class="text-btn" id="tr-copy">copy address</button>` : ""}. On a computer, the file downloads and an email draft opens: attach the file to it.</p></div>
           <div class="tr-send-opt"><button type="button" class="secondary-btn" id="tr-dl">Download the file</button>
