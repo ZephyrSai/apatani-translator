@@ -27,7 +27,7 @@
   };
   const DET = new Set(["the", "a", "an"]);
   const DEM = new Set(["this", "that", "these", "those"]);
-  const QUANT = { all: "all", every: "all", each: "all", both: "all", some: "some", any: "some", several: "some", many: "many", much: "many", few: "few", no: "no", more: "more", most: "many", enough: "some", little: "few", another: "another", other: "other" };
+  const QUANT = { all: "all", every: "all", each: "all", both: "all", some: "some", any: "some", several: "some", many: "many", much: "many", few: "few", no: "no", more: "more", most: "many", enough: "some", little: "few", another: "another", other: "other", half: "half" };
   const WH = new Set(["what", "who", "whom", "whose", "where", "when", "why", "how", "which"]);
   const AUX_BE = new Set(["am", "is", "are", "was", "were", "be", "been", "being", "'m", "'re", "'s"]);
   const AUX_DO = new Set(["do", "does", "did"]);
@@ -45,6 +45,8 @@
   // English nouns that Apatani speakers use as loans (DAL and P&K examples use chair, school,
   // pen, table, book, car, Monday, bazar, cell phone, marble …). Kept in English, labelled "loan".
   const LOANS = new Set("school chair table pen pencil car bus truck phone mobile computer laptop doctor hospital office bank market bazaar bazar ball tea coffee sugar bread bicycle cycle train plane aeroplane airport television tv radio police government governor minister college university class exam ticket film movie video internet email bottle hotel shop church temple station road bridge medicine tablet battery photo camera football cricket game party festival letter card sir madam mister engineer officer president student teacher computer cinema bag cup glass plate spoon jeep motorcycle bike".split(" "));
+  // English nouns attested inside Apatani example sentences (js/data/loans.js)
+  const ATTESTED = root.APATANI_LOANS || {};
   const DAYS = new Set("monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december".split(" "));
 
   // English words with no single-word equivalent in the sources: rewrite to one that has one.
@@ -86,7 +88,9 @@
         if (!raw) return;
         // compromise keeps "cannot"/"gonna" etc. as one term with spaces in implicit
         raw.split(/\s+/).forEach((piece, k) => {
-          let n = piece.replace(/[^a-z0-9'’-]/gi, "").toLowerCase().replace(/’/g, "'");
+          // keep fractions whole: "1/2" is not "12"
+          let n = /^\d+\/\d+(?:st|nd|rd|th|s)?$/i.test(piece) ? piece.toLowerCase() : piece.replace(/[^a-z0-9'’-]/gi, "").toLowerCase().replace(/’/g, "'");
+          if (n === "1/2") n = "half";
           if (n === "n't") n = "not";
           if (!n) return;
           toks.push({
@@ -181,6 +185,7 @@
         if (nx && (nx.n === "of")) { np.quant = QUANT[t.n]; np.toks.push(t); j++; continue; }
         np.quant = QUANT[t.n]; np.toks.push(t); continue;
       }
+      if (has(t, "Ordinal") && !np.head && ordinalValue(t.n) != null) { np.ord = ordinalValue(t.n); np.toks.push(t); continue; }
       if (isNumTok(t) && !np.head) {
         let k = j, words = [];
         while (k < end && isNumTok(toks[k]) && !(k > j && isPunctBreak(toks[k - 1]))) { words.push(toks[k].n); k++; }
@@ -208,7 +213,7 @@
       if (has(t, "Gerund") && !np.head && np.toks.length === 0) { np.head = { gerund: t }; np.toks.push(t); j++; break; }
       break;
     }
-    if (!np.head && !np.pron && !np.wh && !(np.quant && np.toks.length)) return null;
+    if (!np.head && !np.pron && !np.wh && !(np.quant && np.toks.length) && np.ord == null) return null;
     // quantifier used as pronoun ("all", "some")
     if (!np.head && !np.pron && np.quant && !np.wh) np.head = { quantPron: np.quant };
     // "X and Y" (noun phrases) -> X la Y
@@ -357,6 +362,11 @@
         const t = toks[j];
         if (!t) break;
         if (t.n === "please" || t.n === "kindly") { cl.polite = true; j++; moved = true; continue; }
+        // a sentence-opening adverb ("Slowly the men came", "Approximately twenty men came") is a clause adverb
+        const nx = toks[j + 1];
+        if (has(t, "Adverb") && !isNounTok(t) && !isAdjTok(t) && !WH.has(t.n) && !NEG.has(t.n) && !QUANT[t.n] && !TIME_WORDS[t.n] && !isTimeTok(t) &&
+            !/^(?:very|so|too|really|quite|not|never|only|just|also|even|there|then|here|how|first|again)$/.test(t.n) &&
+            nx && j + 1 < end && !isAdjTok(nx) && !has(nx, "Adverb") && !AUX_BE.has(nx.n) && !isVerbTok(nx)) { cl.advs.push(t); j++; moved = true; continue; }
         const tp = timeAt(toks, j, end); if (tp) { cl.time.push(tp.time); j = tp.j; moved = true; continue; }
         if (isPrep(t) && !opts.relative && t.n !== "to" && j + 1 < end) {
           const np = parseNP(toks, j + 1, end);
@@ -618,6 +628,8 @@
       return W(tok.text.replace(/'s$/i, ""), tok.text, "name", "name");
     }
     if (DAYS.has(lemma)) return W(cap(lemma), lemma, "loan", "noun", "English day/month name (used as a loan)");
+    // "twenty years old", "five feet tall": the parser calls the adjective a unit noun
+    if (has(tok, "Unit") && /^(?:old|young|tall|long|high|wide|deep|thick|heavy)$/.test(lemma)) { const a = lexAdj0(Object.assign({}, tok, { lemma, n: lemma })); if (a) return a; }
     const tries = [lemma, EN_SYNONYMS[lemma], singular(lemma)].filter(Boolean);
     for (const l of tries) {
       const br = BRIDGE[l + "|n"];
@@ -626,6 +638,8 @@
       if (br) return W(br[0], l, "DAL", "noun", br[1]);
       if (b) return W(b.a, l, b.src, "noun", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     }
+    const seen = ATTESTED[lemma] || ATTESTED[singular(lemma)];
+    if (seen) return W(lemma, lemma, "loan", "noun", `English loan: speakers use “${lemma}” inside Apatani, e.g. ${seen[0]} ‘${seen[1]}’ (${seen[2]} example sentence)`);
     if (LOANS.has(lemma)) return W(lemma, lemma, "loan", "noun", "English loan (Apatani speakers use it as is)");
     return null;
   }
@@ -679,6 +693,8 @@
     const lemma = tok.n;
     const special = { very: FW.very.form, again: FW.again.form, only: FW.only.form, also: FW.also.form, quickly: "aga", fast: "aga", soon: "aga" };
     if (special[lemma]) return W(special[lemma], lemma, "grammar", "adv");
+    if (lemma === "approximately" || lemma === "roughly")
+      return W("helwheqala", lemma, "inferred", "adv", "Kumari 2023 fieldwork (CC BY 4.0): helɘheŋala 'approximately', in six sentences; built on DAL helw 'to suppose'. One source only: check with a speaker.");
     const b = L.best(lemma, "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adv", CTX) || L.best(lemma.replace(/ly$/, ""), "adj", CTX);
     if (b) return W(b.a, lemma, b.src, "adv", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, au: b.entry.au });
     return null;
@@ -703,8 +719,17 @@
     }
     return null;
   }
+  // A noun of action, feeling or state with no noun entry, built from its verb + -nwñ:
+  // "hope" -> hemi + -nwñ, as the dictionaries do (heñ 'love' -> heñnwñ, imi 'sleep' -> iminwñ).
+  const NV = new Set(String((root.APATANI_APPROX && root.APATANI_APPROX.nv) || "").split(" ").filter(Boolean));
+  function nounFromVerb(lemma) {
+    if (!NV.has(lemma)) return null;
+    const v = lexVerb0(lemma);
+    if (!v || v.inferred || v.src === "grammar" || /^-|-$|\s/.test(v.ap)) return null;
+    return W(attach(v.ap, "nwñ"), lemma, v.src, "noun", `No noun entry for “${lemma}”: made from the verb ${v.ap} (${v.note || lemma}) + -nwñ, which turns a verb into a noun (heñ 'love' → heñnwñ).`, { inferred: true, root: v.ap, au: v.au });
+  }
   function lexNoun(head) {
-    return lexNoun0(head) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
+    return lexNoun0(head) || (head && nounFromVerb(singular(head.lemma) || head.lemma)) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
   }
   function lexVerb(lemma, particle) {
     return lexVerb0(lemma, particle) || approx(lemma, "v", (via) => lexVerb0(via));
@@ -879,6 +904,12 @@
       const d = FW[np.dem];
       out.push(W(d.pre, np.dem, "grammar", "dem"));
     }
+    // ordinals come before the noun: "first" = kapyó (Tanw Aguñ); "third man" = hiq-nwpa milo
+    // (numeral + -nwpa, as recorded by Kumari 2023: hiŋɪ-nɘpa milɘbo, jaŋo-nɘpa ɲim)
+    if (np.ord != null) {
+      if (np.ord === 1) out.push(W("kapyó", "first", "TA", "adj", "first (Tanw Aguñ)"));
+      else out.push(W(attach(NUM.toWords(np.ord), "nwpa"), ordinalWord(np.ord), "number", "num", "numeral + -nwpa (ordinal; Kumari 2023 fieldwork, CC BY 4.0: hiŋɪ-nɘpa milɘbo 'third man'). One source only: check with a speaker."));
+    }
     // modifier nouns
     np.mods.forEach((m) => { const w = lexNoun({ tok: m, lemma: m.lemma || m.n }) || unknown(m.n, "noun"); out.push(w); });
     // head
@@ -902,7 +933,7 @@
       if (ce) out.push(W(ce.ap, String(np.num), "number", "num", ce.clf ? "classifier " + ce.clf + " + numeral" : "numeral"));
       else out.push(W(String(np.num), String(np.num), "number", "num"));
     } else if (np.quant && np.head && !np.head.quantPron) {
-      const q = quantWord(np.quant);
+      const q = quantWord(np.quant, np.head.lemma);
       if (q) out.push(q);
     } else if (np.plural && isHuman(np) && np.head && !np.head.demPron) {
       out.push(W(FW.plural.form, "(plural)", "grammar", "plural", "atañ marks plural people (DAL: hime atan 'children')"));
@@ -912,7 +943,21 @@
     return out;
   }
 
-  function quantWord(q) {
+  const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30, fortieth: 40, fiftieth: 50, hundredth: 100 };
+  function ordinalValue(w) {
+    w = String(w || "").toLowerCase();
+    if (ORD[w] != null) return ORD[w];
+    const m = w.match(/^(\d+)(?:st|nd|rd|th)$/);
+    return m ? +m[1] : null;
+  }
+  function ordinalWord(n) { return Object.keys(ORD).find((k) => ORD[k] === n) || n + "th"; }
+
+  function quantWord(q, headLemma) {
+    if (q === "half") {
+      // classifier + -cehe (DAL: xacehe 'half of what is split', xwcehe 'of what is counted'; Kumari 2023: taʧehe, half a book)
+      const c = NUM.classifierFor(headLemma);
+      return W((c ? c.clf.replace(/'$/, "") : "xa") + "cehe", "half", "DAL", "quant", c ? `classifier ${c.clf} (${c.gloss}) + -cehe 'half'` : "xacehe 'half (of what is split)'; with a counting classifier the first part changes (ta'- for books: tacehe)");
+    }
     const map = { all: [FW.all.form, "all"], some: null, many: ["anoo", "many"], no: null, few: null, more: null, another: ["ako", "another (one)"], other: null };
     const m = map[q];
     return m ? W(m[0], m[1], "grammar", "quant") : null;
@@ -1244,6 +1289,18 @@
     G.phrasebook.forEach((p) => TM.set(norm(p.en), { ap: p.aldc, src: "memory", note: (p.note ? p.note + " " : "") + "[" + p.src + "]", entry: p }));
     // Tanw Aguñ dictionary example sentences
     L.entries.forEach((e) => { (e.rec && e.rec.x || []).forEach(([ap, en]) => { const k = norm(en); if (k && !TM.has(k)) TM.set(k, { ap, src: "memory", note: "Example sentence from the Tanw Aguñ dictionary (s.v. " + e.a + ")" }); }); });
+    // DAL example sentences, in ALDC spelling ("Welcome!" = Ayapa ato.); dialogues ("A: … B: …") are left out
+    ((root.APATANI_DAL && root.APATANI_DAL.examples) || []).forEach((x) => {
+      if (!x || !x.en || !(x.m || x.ap) || /\b[AB]:/.test(x.en)) return;
+      const k = norm(x.en);
+      if (!k || TM.has(k)) return;
+      // "Nwka armyañ nwhw la pe/Nwka armyañ nw la?": two ways of saying it; show the one that fits
+      const alts = String(x.m || x.ap).split(/\s*\/\s*(?=[A-Z])/);
+      const q = /\?\s*$/.test(x.en);
+      const ap = (q && alts.find((a) => /\?\s*$/.test(a))) || alts[0];
+      const other = alts.filter((a) => a !== ap);
+      TM.set(k, { ap, src: "memory", note: "Example sentence from the DAL dictionary" + (x.h ? " (s.v. " + x.h + ")" : "") + (other.length ? ". Also said: " + other.join(" / ") : "") });
+    });
     // user corrections
     (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => TM.set(norm(c.en), { ap: c.ap, src: "memory", note: "Your saved correction" }));
     return TM;
@@ -1252,7 +1309,10 @@
 
   const SHORT = {
     "yes": ["wñ", "yes"], "no": ["ma", "no"], "ok": ["aju", "ok"], "okay": ["aju", "ok"], "thank you": ["Aro' paco.", "thank you"], "thanks": ["Aro' paco.", "thanks"],
-    "thank you very much": ["Aro' paco.", "thank you"], "sorry": ["Qwmi helo pe!", "forgive me"], "i am sorry": ["Qwmi helo pe!", "forgive me"]
+    "thank you very much": ["Aro' paco.", "thank you"], "sorry": ["Qwmi helo pe!", "forgive me"], "i am sorry": ["Qwmi helo pe!", "forgive me"],
+    // DAL example "Simi ne khiidu?" 'How much does it cost?' (si 'this' + mi, ne 'how much', xw 'cost')
+    "how much is this": ["Simi ne xwdu?", "how much does this cost"], "how much does this cost": ["Simi ne xwdu?", "how much does this cost"],
+    "how much is it": ["Simi ne xwdu?", "how much does it cost"], "what is the price": ["Simi ne xwdu?", "how much does it cost"]
   };
 
   // ------------------------------------------------------------------ public API
@@ -1261,6 +1321,19 @@
     const tm = memory().get(key);
     if (tm) return { words: [W(tm.ap, sent.text, "memory", "sentence", tm.note)], text: tm.ap, memory: true };
     if (SHORT[key]) return { words: [W(SHORT[key][0], SHORT[key][1], "grammar", "interjection")], text: SHORT[key][0], memory: true };
+
+    // "Big." / "Very good!" — an adjective on its own is a statement about the thing at hand: (anoo) aya-do
+    {
+      const tk = sent.toks, last = tk[tk.length - 1];
+      if (tk.length && tk.length <= 2 && isAdjTok(last) && (tk.length === 1 || /^(?:very|so|really|too)$/.test(tk[0].n))) {
+        CTX = sentenceContext(tk);
+        const a = lexAdj(last);
+        if (a && a.src !== "unknown") {
+          const words = (tk.length === 2 ? [W(FW.very.form, tk[0].n, "grammar", "adv")] : []).concat([Object.assign({}, a, { ap: attach(a.ap, "do"), note: (a.note ? a.note + " · " : "") + "adjective used as a stative verb + -do" })]);
+          return { words, text: cap(words.map((w) => w.ap).join(" ")) + (sent.excl ? "!" : sent.q ? "?" : "."), memory: false };
+        }
+      }
+    }
 
     // mark capitalised words in mid-sentence as likely names
     sent.toks.forEach((t, k) => { t._mid = k > 0 && t.cap; });

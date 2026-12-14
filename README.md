@@ -14,6 +14,7 @@ A static web app that translates between **Apatani** (*Tanw Aguñ*, a Tani langu
   2. on-device Opus-MT models, once you allow them in Settings;
   3. AI mode, if you turned it on.
 - **Nearest word when there is no exact match.** An English word the dictionaries lack is replaced by a close dictionary word from WordNet: a synonym, or for concrete nouns and verbs a broader word (*automobile → car → gari*, *tale → narration*). An Apatani word that is not in the dictionaries is read as the closest dictionary spelling (*yasu → yasi*, "water"). Both are marked **≈** in the output and listed in the notes. A word with nothing related nearby is kept as it is, in ⟨brackets⟩.
+- **Loans and derived nouns, with evidence.** English nouns that the dictionaries' own Apatani sentences use as loans (*school*, *doctor*, *number*, *restaurant* and 155 more) are kept as they are and cited with that sentence. A noun of action or feeling with no entry of its own is built from its verb with *-nwñ*, the way the dictionaries do (*hope* → *hemi* + *-nwñ* = *heminwñ*). The 2,316 DAL example sentences answer whole-sentence matches (*Welcome!* = *Ayapa ato.*).
 - **Context.** About a quarter of Apatani spellings have more than one meaning once tone marks are dropped (*ami*: cat, elder sister, tail, eye), and many English words have several Apatani equivalents (*wash*: *ase* for clothes, *yasw'* for hands, *árè* for the inside of a pot). The translator chooses from the rest of the sentence, without AI or a network:
   1. qualifiers in the dictionary glosses ("to wash, esp. clothing", "(of a non-living thing) old"), matched directly or through WordNet word classes (*shirt* is clothing, *goat* is an animal);
   2. the 1,948 dictionary example sentences: words that appear together there;
@@ -88,7 +89,7 @@ The sentence sets are in `js/train/prompts.js`. The word list (`js/train/words.j
 | `js/speech/apatani_tts.js` | Apatani voice from native recordings |
 | `js/speech/apatani_stt.js` | Apatani phone recogniser + dictionary matching |
 | `js/speech/browser_speech.js` | Browser voices, speech recognition, Whisper fallback |
-| `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook), `approx.js` (nearest dictionary words, built from WordNet by `tools/build_approx.py`), `context.js` (example sentences reduced to the words around each entry, `tools/build_context.cjs`), `semclass.js` (WordNet word classes, `tools/build_semclass.py`) |
+| `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook), `approx.js` (nearest dictionary words, built from WordNet by `tools/build_approx.py`), `loans.js` (English loans attested in the dictionaries' Apatani sentences, `tools/build_loans.cjs`), `context.js` (example sentences reduced to the words around each entry, `tools/build_context.cjs`), `semclass.js` (WordNet word classes, `tools/build_semclass.py`) |
 | `js/train/` | The Help train tab: sentence sets, word list, recorder, ZIP packaging, sending |
 | `js/i18n/ui.js`, `js/i18n/hi.js` | The English / हिंदी switch and the Hindi text of the page |
 | `tools/` | Scripts that regenerate the data files |

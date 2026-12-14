@@ -87,21 +87,58 @@
     return { t, qual };
   }
 
+  // Words that never head a sense ("to be busy at" is about "busy", "hope for something" about "hope").
+  const NOT_HEAD = new Set("a an the of in on at to for from with by as or and about into onto upon over under through after before around against towards toward some any one's oneself someone somebody something sth sb his her its their it be being become get very not no".split(" "));
+  const OBJ = /\s+(?:someone|somebody|something|sth|sb|oneself|one's self|one|it)\b(?:\s+(?:or|and)\s+(?:someone|somebody|something|sth|sb))?/g;
+
+  // What may follow the word in a long gloss without narrowing its meaning:
+  // "expect to get something", "accomplish a task", "shift from one place to another".
+  const LIGHT = new Set("get do doing done go come make have take give keep put away up down out off back else another other etc thing things work task job matter person people place way time anything everything opponent enemy".split(" "));
+  const generic = (rest) => rest.every((w) => NOT_HEAD.has(w) || LIGHT.has(w) || /ly$/.test(w));
+
+  /** "bother/worry about someone" -> ["bother about someone", "worry about someone"]; "achieve or complete something" likewise. */
+  function alternatives(t) {
+    const m = t.match(/\b([a-z]+)\/([a-z]+)(?:\/([a-z]+))?\b/) || t.match(/^([a-z]+) or ([a-z]+)\b()/);
+    if (!m || m[1] === m[2]) return [t]; // "turn or turn oneself over" is one meaning, not two
+    return [m[1], m[2], m[3]].filter(Boolean).map((w) => t.replace(m[0], w));
+  }
+
   entries.forEach((e) => {
     const senses = splitSenses(e.e);
     senses.forEach((raw, k) => {
-      const { t, qual } = cleanSense(raw);
-      if (!t) return;
-      const words = t.split(" ");
+      const { t: t0, qual } = cleanSense(raw);
+      if (!t0) return;
       const bad = BAD_SENSE.test(raw.toLowerCase());
       let base = 10 - Math.min(k, 6) * 1.2 - (qual ? 2.5 : 0) - (bad ? 6 : 0) - (senses.length > 6 ? 1 : 0);
       if (e.src === "DAL") base -= 1.5;
-      if (words.length <= 4) addKey(t, { e, s: base - (words.length - 1) * 1.5, sense: raw, exact: true });
-      // also reachable from the head word of a short phrase ("cooked rice" -> rice)
-      if (words.length >= 2 && words.length <= 3) {
-        const head = e.p === "v" ? words[0] : words[words.length - 1];
-        if (head.length > 2) addKey(head, { e, s: base - 5, sense: raw, exact: false });
-      }
+      // keys found only by the rules below (split alternatives, long glosses) never make a suffix
+      // ("-ka" test/check) the answer for a whole word
+      const sfx = /^-|-$/.test(e.a);
+      const alts = sfx ? [t0] : alternatives(t0);
+      const extra = alts.length > 1 ? (/\//.test(t0) ? 0.5 : 1.5) : 0;
+      alts.forEach((t) => {
+        const words = t.split(" ");
+        if (words.length <= 4) addKey(t, { e, s: base - extra - (words.length - 1) * 1.5, sense: raw, exact: true });
+        // also reachable from the head word of a short phrase ("cooked rice" -> rice),
+        // but not when the phrase means its absence ("free from worry" is not "worry")
+        if (words.length >= 2 && words.length <= 3 && !/^(?:free from|free of|without|lack of|absence of|no|not|non|never)\b/.test(t)) {
+          const head = e.p === "v" ? words[0] : words[words.length - 1];
+          const rest = e.p === "v" ? words.slice(1) : words.slice(0, -1);
+          // "grass in general" is not about "general"
+          const prepHead = e.p !== "v" && /^(?:in|on|at|of|for|from|with|by|about|into|over|under|through|while|during)$/.test(words[words.length - 2]);
+          if (head.length > 2 && !prepHead && (alts.length === 1 || (!NOT_HEAD.has(head) && generic(rest)))) addKey(head, { e, s: base - extra - 5, sense: raw, exact: false });
+        }
+        // Longer verb and adjective glosses: "expect to get something" -> expect, "be busy at" -> busy,
+        // "hope for something" -> "hope for". Weaker than a gloss that is the word itself.
+        if (!sfx && (e.p === "v" || e.p === "adj")) {
+          const w2 = t.replace(/^(?:be|become|being)\s+/, "").split(" ");
+          const lead = w2[0];
+          if (lead && lead.length > 2 && !NOT_HEAD.has(lead) && (w2.length >= 4 || w2.length !== words.length) && w2.length <= 7 && generic(w2.slice(1)))
+            addKey(lead, { e, s: base - extra - 6 - Math.max(0, w2.length - 3) * 0.5, sense: raw, exact: false });
+          const bare = t.replace(OBJ, "").trim();
+          if (bare !== t && bare.split(" ").length >= 2 && bare.split(" ").length <= 3) addKey(bare, { e, s: base - extra - 2.5, sense: raw, exact: true });
+        }
+      });
     });
   });
 

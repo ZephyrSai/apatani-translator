@@ -9,7 +9,7 @@ const EN = c.ApataniEn2Ap, AP = c.ApataniAp2En;
 const en2ap = [
   ["I eat rice today.", "Qo swlo apiñ dwdu."],
   ["Where do you live?", null],
-  ["What is your name?", "Nwka armyañ nw na?"],
+  ["What is your name?", "Nwka armyañ nw la?"], // DAL example sentence (also: Nwka armyañ nwhw la pe)
   ["My mother is cooking.", "Qwka anẁ xwwdo."],
   ["The woman who sells vegetables is my aunt.", "Zimw hamañ pyu'nwñ hww qwka ata."],
   ["How old are you?", "No nwtañpà axáado?"],
@@ -85,6 +85,35 @@ for (const [s, want] of ctxEn) {
   if (got.includes(want)) pass++; else { fail++; console.log(`FAIL context en  ${s}  want …${want}… got: ${got}`); }
 }
 for (const [s, want] of ctxAp) check("context ap", s, want, AP.translate(s, { noMemory: true }).text);
+
+// Index: long or split glosses are found ("to expect to get something"), but never a gloss that means
+// the opposite ("free from worry") or a rare WordNet synonym ("question" ≈ "head"); action nouns come from verbs.
+const L = c.ApataniLex;
+for (const [w, p, want] of [["expect", "v", "hemi"], ["worry", "v", "heqa"], ["busy", "adj", "alu-ale"], ["luck", "n", "abur-aro"], ["defeat", "v", "pamiñ"]]) {
+  const b = L.best(w, p);
+  if (b && b.a === want) pass++; else { fail++; console.log(`FAIL index  ${w}/${p}  want ${want}, got ${b && b.a}`); }
+}
+for (const [s, bad] of [["Your worry is not needed.", "heñser"], ["The question is hard.", "adiñ"], ["Thank you.", "-ka"]]) {
+  const got = EN.translate(s).text;
+  if (!got.toLowerCase().includes(bad)) pass++; else { fail++; console.log(`FAIL index  ${s}  should not contain ${bad}: ${got}`); }
+}
+{ const got = EN.translate("I have hope.").text;
+  if (got.includes("heminwñ")) pass++; else { fail++; console.log(`FAIL noun from verb  I have hope.  want heminwñ in: ${got}`); } }
+
+// Ordinals, "half" with its classifier, fractions kept whole (checked against Kumari 2023, CC BY 4.0)
+for (const [s, want] of [["The first man came.", "Kapyó"], ["I read the third book.", "hiqnwpa"], ["I read half of the book.", "tacehe"], ["Give me half.", "xacehe"], ["I ate 1/2 of the pizza.", "xacehe"]]) {
+  const got = EN.translate(s).text;
+  if (got.toLowerCase().includes(want.toLowerCase()) && !/⟨1?2⟩/.test(got)) pass++; else { fail++; console.log(`FAIL numbers  ${s}  want ${want} in: ${got}`); }
+}
+
+// Whole sentences that used to fail: an opening adverb, an adjective on its own, a DAL example sentence
+for (const [s, want] of [["Suddenly the dog barked.", "akì"], ["Slowly the men came.", "áane"], ["Very good.", "anoo ayado"], ["Big.", "káhèdo"], ["Welcome.", "ayapa ato"], ["How much is this?", "simi ne xwdu"]]) {
+  const got = EN.translate(s).text;
+  if (got.toLowerCase().includes(want) && !got.includes("⟨")) pass++; else { fail++; console.log(`FAIL sentence  ${s}  want ${want} in: ${got}`); }
+}
+// English loans attested inside Apatani sentences are used as they are, in both directions
+{ const a = EN.translate("I will see the doctor today.").text, b = AP.translate("Mò restaurant ho iñdo.", { noMemory: true }).text;
+  if (a.includes("doctor") && !a.includes("⟨") && /restaurant/.test(b) && !b.includes("⟨")) pass++; else { fail++; console.log(`FAIL loans  ${a} | ${b}`); } }
 
 // Round trip: every English→Apatani output should come back with no unanalysed Apatani words.
 for (const [s] of en2ap) {

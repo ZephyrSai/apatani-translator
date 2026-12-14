@@ -373,7 +373,7 @@
       const cn = clfNumber(w);
       if (cn) { items.push({ kind: "num", value: cn.value, clf: cn.clf, word: w }); continue; }
       const bare = w.replace(/[.,!?]/g, "");
-      if (LOANS.has(bare.toLowerCase()) && !FUNC.has(K(bare))) { items.push({ kind: "loan", word: bare }); continue; }
+      if ((LOANS.has(bare.toLowerCase()) || (root.APATANI_LOANS && root.APATANI_LOANS[bare.toLowerCase()])) && !FUNC.has(K(bare))) { items.push({ kind: "loan", word: bare }); continue; }
       // proper names: capitalised mid-sentence and not a function word, or a known personal name
       if ((i > 0 && /^[A-Z]/.test(w) && !FUNC.has(K(bare))) || (/^[A-Z]/.test(w) && NAMES.has(bare.toLowerCase()))) { items.push({ kind: "name", word: bare }); continue; }
       if (K(bare) === K("no") && items.some((x) => x.kind === "pron" && x.fw.cs === "nom") && i + 1 < raw.length) { items.push({ kind: "wh", fw: { kind: "wh", en: "where" }, word: bare }); continue; }

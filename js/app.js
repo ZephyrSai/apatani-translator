@@ -76,7 +76,7 @@
   const EXAMPLES = {
     en: ["How are you?", "I eat rice today.", "I will go to Ziro tomorrow.", "Where do you live?", "The children are playing in the field.", "If it rains, we will stay at home.", "The woman who sells vegetables is my aunt.", "Please give me some water."],
     hi: ["आप कैसे हैं?", "मैं आज चावल खाता हूँ।", "कल मैं ज़ीरो जाऊँगा।", "तुम्हारा नाम क्या है?", "बच्चे खेत में खेल रहे हैं।"],
-    apt: ["No aya swdo lo?", "Qo swlo apiñ dwdu.", "Mò lemba ho dùudo.", "Nwka armyañ nw na?", "Molu apiñ dwnañdo.", "Mòkw oho milo hiñe dùu.", "Ude ho áamì zima."]
+    apt: ["No aya swdo lo?", "Qo swlo apiñ dwdu.", "Mò lemba ho dùudo.", "Nwka armyañ nw la?", "Molu apiñ dwnañdo.", "Mòkw oho milo hiñe dùu.", "Ude ho áamì zima."]
   };
 
   function renderLangBar() {
