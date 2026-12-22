@@ -186,7 +186,7 @@
     "money|n": "twko",
     "house|n": "ude", "home|n": "ude",
     "child|n": "hime", "kid|n": "hime", // DAL: Hime atan 'children'
-    "son|n": "oho", "friend|n": "ajiñ", "dog|n": "akì",
+    "son|n": "oho", "brother|n": "baró", "mouth|n": "aguñ", "friend|n": "ajiñ", "dog|n": "akì",
     "mother|n": "anẁ", "father|n": "abba",   // TA terms of reference (ama/ane are terms of address)
     "woman|n": "zimw", "girl|n": "zimw",  // DAL nyimii 'female human individual; girl; woman' (TA zimuñ = young woman)
     "boy|n": "hime",         // DAL: hime 'kid; child (normally boy)'
@@ -195,6 +195,12 @@
   };
 
   const PREFER_BONUS = 25;
+
+  /** Roots that speakers use for this English word in the dictionaries' own sentences (js/data/attest.js). */
+  function attested(key) {
+    const v = root.APATANI_ATTEST && root.APATANI_ATTEST[key];
+    return v ? new Map(v.split(",").map((x) => { const i = x.lastIndexOf(":"); return [x.slice(0, i), +x.slice(i + 1)]; })) : null;
+  }
 
   function posOk(want, have) {
     if (!want) return 0;
@@ -214,12 +220,17 @@
     const list = EN.get(key) || [];
     const pref = PREFER[key + "|" + pos];
     const X = ctx && root.ApataniContext;
+    let fits = false; // the rest of the sentence speaks for one of the meanings
     const out = list.map((r) => {
       let score = r.s + posOk(pos, r.e.p) + Math.log2(1 + (r.e.f || 0)) * 0.6 + (r.e.au ? 0.3 : 0);
       if (pref && r.e.a === pref) score += PREFER_BONUS + (r.e.src === "TA" ? 1 : 0);
       const b = X ? X.enBonus(key, r, ctx) : null;
+      if (b && b.bonus) fits = true;
       return { a: r.e.a, entry: r.e, sense: r.sense, base: score, score: score + (b ? b.bonus : 0), ctxWhy: b ? b.why : null, exact: r.exact, src: r.e.src };
     });
+    // what speakers use for this word in general, unless the rest of the sentence points somewhere
+    const seenIn = fits ? null : attested(key);
+    if (seenIn) out.forEach((c) => { if (!c.entry.extra) { const n = seenIn.get(loose(c.a)) || 0; c.base += n; c.score += n; } });
     // a curated form that only exists as a sub-sense still wins
     if (pref && !out.some((c) => c.a === pref && c.src === "TA")) {
       const e = entries.find((x) => x.a === pref && x.src === "TA");
@@ -289,6 +300,18 @@
     return s.replace(/\([^)]*\)/g, "").replace(/\b(?:var|syn|see|cf)\.\s*\S+/gi, "").replace(/\s+/g, " ").trim();
   }
 
+  // Where the first dictionary sense is not the everyday meaning of the word on its own.
+  const GLOSS_PREF = { zimw: "woman", "zimw-zimw": "women", apiñ: "rice", apin: "rice", "alo kamyañ": "every day", "alo kamyan": "every day" };
+  /** The meaning of an entry as one short phrase, for use inside a sentence. Also the key of js/data/hi_gloss.js. */
+  function glossOf(e) {
+    const pref = GLOSS_PREF[toneKey(e.a || "")];
+    if (pref) return pref;
+    let g = shortGloss(e).toLowerCase();
+    g = g.replace(/^to /, "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    // drop qualifiers: "tail, of any animal" -> "tail", "wash, esp. clothing" -> "wash"
+    return g.replace(/,\s*(?:esp\.?|especially|usually|of|as of|as with|as in|as|for|in|on|with|by|from)\b.*$/, "").trim();
+  }
+
   /** Did-you-mean suggestions for an English word nobody indexed. */
   function suggestEn(word, n) {
     const w = String(word || "").toLowerCase();
@@ -306,7 +329,7 @@
   }
 
   root.ApataniLex = {
-    entries, dalCount, extraCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, suggestEn, PREFER,
+    entries, dalCount, extraCount, toneKey, loose, communityToAldc, en, best, ap, hasAp, shortGloss, glossOf, GLOSS_PREF, suggestEn, PREFER,
     stats: () => ({ ta: TA.length, dal: dalCount, extra: extraCount, englishKeys: EN.size }),
     enKeys: () => Array.from(EN.keys()),
     apKeys: () => Array.from(AP_LOOSE.keys())

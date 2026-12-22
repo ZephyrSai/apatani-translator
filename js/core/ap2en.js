@@ -108,21 +108,54 @@
   fw(["billyo", "biilyo"], { kind: "time", en: "yesterday" });
   fw(["arda"], { kind: "time", en: "tomorrow" });
 
+  // Small words read from the example sentences (DAL), where the dictionaries list a rarer homograph
+  fw(["simi"], { kind: "dem", en: "this", pron: true, cs: "acc" });
+  fw(["íñmi", "íñsimi", "hwmi"], { kind: "dem", en: "that", pron: true, cs: "acc" });
+  fw(["hoka"], { kind: "case", cs: "loc", en: "in/at" });                       // Yapuñ hoka jomu 'the clouds in the sky'; after a verb: when
+  fw(["kokw"], { kind: "case", cs: "abl", en: "from" });
+  fw(["ma"], { kind: "cop", neg: true, en: "is not" });                         // Mo Tapu ma 'he is not Tapu'
+  fw(["masw"], { kind: "cop", neg: true, en: "is not" });
+  fw(["doye"], { kind: "exist", past: true, en: "was (there)" });
+  fw(["mwlanru"], { kind: "quant", en: "all" });
+  fw(["nwñpa"], { kind: "wh", en: "why" });
+  fw(["nooho", "nohopa"], { kind: "wh", en: "where" });
+  fw(["nwhw", "nwbo"], { kind: "wh", en: "which" });
+  fw(["zañ", "yu", "aha", "ya", "añ"], { kind: "part", en: "" });               // emphasis: Mò Tubin zañ 'he is Tubin'
+  // The everyday meaning of a root when it has several (matched on the dictionary meaning)
+  const USUAL = new Map(Object.entries({ "adóo": /^(?:distant|far)/, "kapyo": /good looking|beautiful/, "heñpyo": /^happy/, "atúu": /^small|be small/, "aruñ": /near|vicinity/, "ahì": /fruit/, "puri": /^(?:to )?(?:read|study)/, "sokuñ": /play/, "pa": /^(?:to )?cut/, "har": /^to bathe/, "gyo'": /call/, "tacin": /understand/, "aju'": /weak|sick/, "so": /^to play/, "lu": /^(?:to )?(?:speak|say)/, "apo": /come into/, "puu": /flower/, "aya": /^good/, "mida": /^marriage/, "dw": /^(?:to )?eat/ }).map(([a, re]) => [K(a), re]));
+
+  const SPELT = new Set(["sww"].map((w) => L.toneKey(w))); // "sww" = cow, "sw" = is
+  const NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  // borrowed words in Apatani spelling (written by the English/Hindi -> Apatani side): bañs garw = bus
+  const LOAN_AP = new Map(Object.entries({ "bañs garw": "bus", "bañs": "bus", "haspatvr": "hospital", "gari": "car", "garw": "car", "uskul": "school", "iskul": "school", "sarw": "teacher", "bwjvr": "market", "dukañ": "shop", "tebul": "table", "kursi": "chair" }).map(([a, e]) => [K(a), e]));
+
   // two-word function expressions
   const MULTI = new Map();
   function mw(forms, info) { [].concat(forms).forEach((f) => MULTI.set(K(f), Object.assign({ form: f }, info))); }
   mw(["no ho", "nooho"], { kind: "wh", en: "where" });
   mw(["no hokw", "no hokii"], { kind: "wh", en: "where from" });
   mw(["nw da", "nii da"], { kind: "wh", en: "when" });
+  // "next month", "last month" (DAL: Inekunw pwlo)
+  [["hwba'", "next"], ["hwba", "next"], ["inekunw", "last"], ["swka", "this"]].forEach(([a, r]) => { mw([a + " pwlo", a + " pwlò"], { kind: "time", en: r + " month" }); if (r !== "this") mw([a + " azañ"], { kind: "time", en: r + " year" }); });
+  mw(["nehe baji"], { kind: "wh", en: "what time" });
   mw(["nw do", "nii do"], { kind: "wh", en: "when", past: true });
   mw(["agiñ ho", "agin ho"], { kind: "case", cs: "com", en: "with" });
   mw(["hwka hoopa", "hiika hopa", "íñka hoopa"], { kind: "conj", en: "so", link: "so" });
   mw(["aro' paco", "aro paco", "paya paco", "paya-pacho"], { kind: "interj", en: "thank you" });
+  mw(["atañ si", "atañ hw", "atañ hww"], { kind: "plural", en: "(plural)" });
+  mw(["anoo ahi", "anoo ácì"], { kind: "adv", en: "very" });
   mw(["mwdó hu", "miido hu"], { kind: "verbroot", en: "rain", root: "mwdó hu" });
 
   // ------------------------------------------------------------------ suffixes
   // gloss, slot (lower = closer to root), and what they mean for English generation
   const SUF = [
+    // endings counted in the example sentences (js/data/dal.js) that the grammars do not list separately
+    ["marañpa", { t: "before", neg: false, g: "before", slot: 8 }], ["marañ", { t: "notyet", g: "not yet", slot: 8 }], ["mapa", { t: "without", g: "without", slot: 8 }],
+    ["fihepa", { t: "until", g: "until", slot: 8 }], ["kuma", { t: "pastneg", g: "did not", slot: 8 }], ["lakuma", { d: "can", t: "pastneg", g: "could not", slot: 8 }],
+    ["ladwma", { d: "can", t: "maynot", neg: true, g: "may not be able to", slot: 8 }], ["lama", { d: "can", neg: true, g: "cannot", slot: 6 }], ["lakema", { d: "can", neg: true, g: "cannot", slot: 6 }], ["lakemane", { d: "can", t: "pastneg", g: "could not", slot: 8 }], ["lakiñ", { d: "can", g: "can", slot: 2 }], ["la'", { d: "can", g: "can", slot: 2, bare: true }],
+    ["totwka", { t: "imp", g: "command", slot: 8 }], ["twka", { t: "imp", g: "command", slot: 8 }], ["dorañ", { t: "prog", g: "still -ing", slot: 7 }], ["tama", { t: "futneg", g: "will not", slot: 7 }],
+    ["haja", { d: "too", g: "too much", slot: 3 }], ["ja", { d: "most", g: "most / first", slot: 2 }], ["bw", { d: "compl", g: "completely", slot: 3 }], ["za", { d: "pl", g: "(they)", slot: 2 }], ["nw", { t: "nmlz", g: "(the one) that", slot: 8 }],
+    ["kwle", { t: "when", g: "when", slot: 9 }], ["kwneñdo", { t: "let3", g: "let (him/her)", slot: 8 }], ["jalo", { t: "though", g: "even if", slot: 9 }],
     ["kiñmane", { t: "mustnot", g: "must not", slot: 8 }], ["keñmane", { t: "mustnot", g: "must not", slot: 8 }],
     ["kwneñ", { t: "letme", g: "let (me)", slot: 8 }], ["kwneto", { t: "let3", g: "let (him/her)", slot: 8 }], ["kwneñto", { t: "let3", g: "let (him/her)", slot: 8 }],
     ["sw", { d: "cop", g: "be", slot: 3 }],
@@ -131,7 +164,7 @@
     ["tafi", { t: "fut1", g: "will (I)", slot: 7 }], ["twku", { t: "perf", g: "has done", slot: 7 }],
     ["neku", { t: "perf", g: "has done", slot: 7 }], ["mane", { t: "pastneg", g: "did not", slot: 7 }],
     ["lado", { t: "prog", g: "is -ing", slot: 7 }], ["nedo", { t: "may", g: "may", slot: 7 }], ["todo", { t: "may", g: "may", slot: 7 }],
-    ["tema", { t: "futneg", g: "will not", slot: 7 }], ["fayo", { t: "proh", g: "don't (later)", slot: 8 }], ["yoka", { t: "proh", g: "you may not", slot: 8 }],
+    ["tema", { t: "futneg", g: "will not", slot: 7 }], ["kima", { t: "futneg", g: "will not", slot: 7 }], ["kema", { t: "futneg", g: "will not", slot: 7 }], ["fayo", { t: "proh", g: "don't (later)", slot: 8 }], ["yoka", { t: "proh", g: "you may not", slot: 8 }],
     ["duran", { t: "prog", g: "still -ing", slot: 7 }],
     ["nañ", { d: "want", g: "want to", slot: 2 }], ["ciñ", { d: "knowhow", g: "know how to", slot: 2 }],
     ["kiñ", { d: "should", g: "should", slot: 3 }], ["keñ", { d: "should", g: "should", slot: 3 }],
@@ -145,7 +178,7 @@
     ["pa", { t: "purp", g: "in order to", slot: 8 }], ["la", { t: "seq", g: "and (then)", slot: 8 }],
     ["ke", { t: "", g: "(new information)", slot: 10, part: true }],
     ["bi", { d: "ben", g: "for (someone)", slot: 1 }], ["ko", { d: "pass", g: "passive", slot: 1 }], ["ya", { d: "comp", g: "more", slot: 1 }]
-  ].map(([f, info]) => Object.assign({ f, k: K(f) }, info)).sort((a, b) => b.k.length - a.k.length);
+  ].filter(([, info]) => !info.bare).map(([f, info]) => Object.assign({ f, k: K(f) }, info)).sort((a, b) => b.k.length - a.k.length);
 
   // ------------------------------------------------------------------ word analysis
   function entriesFor(key, preferPos) {
@@ -170,7 +203,8 @@
     if (memo.has(key + "|" + word)) return memo.get(key + "|" + word);
     const out = [];
     const f = FUNC.get(key);
-    if (f) out.push({ word, kind: f.kind, fw: f, score: 100 });
+    // "sww" (cow) is not "sw" (is): a longer spelling that the dictionary has as its own word comes first
+    if (f) out.push({ word, kind: f.kind, fw: f, score: SPELT.has(L.toneKey(word)) ? 40 : 100 });
     const whole = L.ap(word);
     whole.forEach((e) => out.push({ word, kind: "lex", entry: e, sufs: [], score: 52 + (L.toneKey(e.a) === L.toneKey(word) ? 6 : 0) + Math.log2(1 + (e.f || 0)) * 0.7 + (e.src === "TA" ? 2 : 0) + (CORE.has(L.toneKey(e.a)) ? 6 : 0) - (e.extra ? 14 : 0) }));
     // suffix stripping
@@ -181,7 +215,7 @@
       for (const s of SUF) {
         if (!stem.endsWith(s.k) || stem.length <= s.k.length) continue;
         // suffix order: each new (inner) suffix must sit in a lower slot than the one after it
-        if (sufs.length && s.slot > sufs[0].slot) continue;
+        if (sufs.length && (s.slot > sufs[0].slot || s.slot === 7 && sufs[0].slot === 7)) continue; // one tense ending only
         const rest = stem.slice(0, -s.k.length);
         const chain = [s].concat(sufs);
         for (const r of sandhiVariants(rest)) {
@@ -191,7 +225,7 @@
           const ents = L.ap(r);
           ents.forEach((e) => {
             const verbal = chain.some((c) => c.t || c.d || c.neg);
-            const posFit = e.p === "v" ? 10 : e.p === "adj" ? 8 : e.p === "n" ? (chain.length === 1 && (chain[0].neg || chain[0].t === "pres") ? 3 : -2) : -6;
+            const posFit = e.p === "v" ? 10 : e.p === "adj" ? 8 : e.p === "n" ? (chain.length === 1 && (chain[0].neg || chain[0].t === "pres") ? 3 : chain.some((c) => c.t && c.t !== "pres" && c.t !== "past") ? -12 : -2) : -6;
             const score = 44 + posFit - chain.length * 2 + Math.min(r.length, 6) * 0.5 + Math.log2(1 + (e.f || 0)) * 0.8 + (e.src === "TA" ? 2 : 0) - (r.length <= 1 && chain.length > 2 ? 4 : 0) + (CORE.has(L.toneKey(e.a)) ? 14 : 0) + (rawWord.startsWith(String(e.a).normalize("NFC").toLowerCase()) && /[^\x00-\x7f']|(.)\1/.test(e.a) ? 8 : 0) - (e.extra ? 14 : 0); // extra sources only as a fallback
             out.push({ word, kind: "lex", entry: e, sufs: chain, score, verbal });
           });
@@ -225,17 +259,7 @@
     };
   }
 
-  // Where the first dictionary sense is not the everyday meaning of the word on its own.
-  const GLOSS_PREF = { zimw: "woman", "zimw-zimw": "women", apiñ: "rice", apin: "rice", "alo kamyañ": "every day", "alo kamyan": "every day" };
-  function glossOf(entry) {
-    const pref = GLOSS_PREF[L.toneKey(entry.a || "")];
-    if (pref) return pref;
-    let g = L.shortGloss(entry).toLowerCase();
-    g = g.replace(/^to /, "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
-    // drop qualifiers: "tail, of any animal" -> "tail", "wash, esp. clothing" -> "wash"
-    g = g.replace(/,\s*(?:esp\.?|especially|usually|of|as of|as with|as in|as|for|in|on|with|by|from)\b.*$/, "").trim();
-    return g;
-  }
+  const GLOSS_PREF = L.GLOSS_PREF, glossOf = L.glossOf;
 
   function cleanNounGloss(g) {
     return g.replace(/^(a|an|the) /, "");
@@ -247,15 +271,32 @@
   }
 
   function tokenizeAp(s) {
-    return s.replace(/([,;:])/g, " $1 ").split(/\s+/).filter(Boolean);
+    return s.replace(/(\d):(\d)/g, "$1\u2024$2").replace(/([,;:])/g, " $1 ").replace(/\u2024/g, ":").split(/\s+/).filter(Boolean);
   }
 
-  function rescore(an, final, nextKind) {
+  /** Readings that the dictionaries' example sentences confirm for this word or root (js/data/ap_attest.js). */
+  function attested(an) {
+    const T = root.APATANI_AP_ATTEST;
+    if (!an.length) return an;
+    const get = (k) => { const v = T && Object.prototype.hasOwnProperty.call(T, k) ? T[k] : null; return v ? new Map(v.split(",").map((x) => { const i = x.lastIndexOf(":"); return [x.slice(0, i), +x.slice(i + 1)]; })) : null; };
+    const w = get(K(an[0].word || "")), roots = new Map();
+    return an.map((a) => {
+      if (a.kind !== "lex") return a;
+      const r = K(a.entry.a), u = USUAL.get(r); if (u && u.test(a.entry.e) && (a.entry.p !== "v" || (a.sufs || []).length)) a = Object.assign({}, a, { score: a.score + 16 });
+      if (!T) return a;
+      if (!roots.has(r)) roots.set(r, get("√" + r));
+      const b = Math.max((w && w.get(a.entry.id)) || 0, (roots.get(r) && roots.get(r).get(a.entry.id)) || 0);
+      return b ? Object.assign({}, a, { score: a.score + b }) : a;
+    }).sort((x, y) => y.score - x.score);
+  }
+
+  function rescore(an, final, nextKind, owned) {
     return an.map((a) => {
       let sc = a.score;
       const sufs = a.sufs || [];
       const tense = sufs.some((x) => x.t && !["nmlz", "seq", "purp"].includes(x.t)) || sufs.some((x) => x.neg);
       if (a.kind === "lex") {
+        if (owned && !sufs.length && a.entry.p === "n") sc += 14; // "my mother": a noun follows
         if (final) {
           if (tense || a.entry.p === "v" || a.entry.p === "adj") sc += 14;
           if (!sufs.length && a.entry.p === "n") sc -= 4;
@@ -351,18 +392,29 @@
     const raw = tokenizeAp(s);
     const items = [];
     for (let i = 0; i < raw.length; i++) {
-      const w = raw[i];
+      const w = raw[i], bare0 = w.replace(/[.,!?]/g, "");
+      // a Hindi word kept inside an Apatani sentence
+      if (/[\u0900-\u097F]/.test(w)) { items.push({ kind: "loan", deva: true, word: w.replace(/[.,!?।"“”()]/g, "") }); continue; }
       if (/^[,;:]$/.test(w)) { items.push({ kind: "punct", word: w }); continue; }
       // multiword function expressions
       if (i + 1 < raw.length) {
+        const loanAp = (x) => (LOAN_AP.get(x) || null), la2 = loanAp(K(bare0 + " " + raw[i + 1].replace(/[.,!?]/g, "")));
+        if (la2) { items.push({ kind: "loan", word: la2 }); i++; continue; }
         const two = K(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, ""));
         const m = MULTI.get(two);
         if (m) { items.push({ kind: m.kind, fw: m, word: w + " " + raw[i + 1], sufs: [] }); i++; continue; }
         // (two-word entries from extra sources are left out: "aji ho" would swallow ají + ho 'at the farm')
-        const lex2 = L.ap(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, "")).filter((e) => !e.extra);
+        const lex2 = /^[,;:]$/.test(raw[i + 1]) || /[.,!?]$/.test(w) ? [] : L.ap(w.replace(/[.,!?]/g, "") + " " + raw[i + 1].replace(/[.,!?]/g, "")).filter((e) => !e.extra);
+        // a verb of two words with its ending: "imi nandu" = imi nañ + du
+        if (!lex2.length && K(bare0) !== K("apiñ") && !/^[,;:]$/.test(raw[i + 1]) && !/[.,!?]$/.test(w) && !FUNC.has(K(bare0)) && !FUNC.has(K(raw[i + 1].replace(/[.,!?]/g, "")))) {
+          const a2 = analyzeWord(bare0 + " " + raw[i + 1].replace(/[.,!?]/g, "")).filter((a) => a.kind === "lex" && (a.sufs || []).length && !a.entry.extra && a.entry.p === "v" && /\s/.test(a.entry.a) && !/^\W*(?:by|of) (?:the )?(?:sun|moon|rain|water)/.test(a.entry.e))[0];
+          if (a2) { items.push(Object.assign({}, a2, { word: w + " " + raw[i + 1].replace(/[.,!?]/g, ""), alts: [], fixed: true, final: i + 2 >= raw.length })); i++; continue; }
+        }
         if (lex2.length) { items.push({ kind: "lex", entry: lex2[0], word: w + " " + raw[i + 1], sufs: [], alts: [] }); i++; continue; }
       }
       // numerals
+      if (/^\d+:\d+/.test(w)) { items.push({ kind: "name", word: w.replace(/[.,!?]/g, "") }); continue; }
+      if (/^\d+$/.test(w.replace(/[.,!?]/g, ""))) { items.push({ kind: "num", value: +w.replace(/[.,!?]/g, ""), word: w.replace(/[.,!?]/g, "") }); continue; }
       const num = NUM.parseApatani(raw.slice(i, i + 5).map((x) => x.replace(/[.,!?]/g, "")));
       const HUMAN_NUM = { kone: 1, anyi: 2, hiñe: 3, hinhe: 3, hinnge: 3 };
       const hn = HUMAN_NUM[L.toneKey(w.replace(/[.,!?]/g, ""))];
@@ -374,21 +426,53 @@
       const cn = clfNumber(w);
       if (cn) { items.push({ kind: "num", value: cn.value, clf: cn.clf, word: w }); continue; }
       const bare = w.replace(/[.,!?]/g, "");
+      if (LOAN_AP.has(K(bare)) && !FUNC.has(K(bare))) { items.push({ kind: "loan", word: LOAN_AP.get(K(bare)), said: bare }); continue; }
       if ((LOANS.has(bare.toLowerCase()) || (root.APATANI_LOANS && root.APATANI_LOANS[bare.toLowerCase()])) && !FUNC.has(K(bare))) { items.push({ kind: "loan", word: bare }); continue; }
       // proper names: capitalised mid-sentence and not a function word, or a known personal name
       if ((i > 0 && /^[A-Z]/.test(w) && !FUNC.has(K(bare))) || (/^[A-Z]/.test(w) && NAMES.has(bare.toLowerCase()))) { items.push({ kind: "name", word: bare }); continue; }
-      if (K(bare) === K("no") && items.some((x) => x.kind === "pron" && x.fw.cs === "nom") && i + 1 < raw.length) { items.push({ kind: "wh", fw: { kind: "wh", en: "where" }, word: bare }); continue; }
-      const nk = nextKindOf(raw, i);
+      const prev0 = items[items.length - 1];
+      if (K(bare) === K("no") && (items.some((x) => x.kind === "pron" && x.fw.cs === "nom") || prev0 && (prev0.kind === "dem" && prev0.fw.pron || prev0.kind === "case" && prev0.fw.cs === "top")) && i + 1 < raw.length) { items.push({ kind: "wh", fw: { kind: "wh", en: "where" }, word: bare }); continue; }
+      const nk = nextKindOf(raw, i), prev = items[items.length - 1], bk = K(bare);
+      // "… xedo nw?" (after the verb) only asks; "V lala" = after V-ing; "da" and "ma" depend on their place
+      if (bk === "nw" && nk === "end" && prev && (prev.kind === "exist" || prev.kind === "cop" || (prev.sufs || []).some((x) => x.t))) { items.push({ kind: "part", fw: { kind: "part", q: "wh", en: "?" }, word: bare }); continue; }
+      if (bk === "lala" && prev && prev.kind === "lex" && prev.entry.p !== "n") { prev.sufs = (prev.sufs || []).concat({ f: "lala", t: "after", g: "after", slot: 9 }); prev.word += " " + bare; prev.fixed = true; continue; }
+      if (bk === "da" && nk === "other" && prev) { items.push({ kind: "part", fw: { kind: "part", en: "" }, word: bare }); continue; }
+      if (bk === "ma" && !prev) { items.push({ kind: "interj", fw: { kind: "interj", en: "no" }, word: bare }); continue; }
+      if (bk === "ma" && nk !== "end" && nk !== "punct" && nk !== "part") { items.push({ kind: "part", fw: { kind: "part", en: "" }, word: bare }); continue; }
+      if (bk === "malo" && prev && (prev.kind === "lex" || prev.kind === "loan") && /^(?:gwnwbo|mi|ho|ka|si|hw|simi)$/.test(K((raw[i + 1] || "").replace(/[.,!?]/g, "")))) { const roof = L.ap("malo").find((e) => /roof/.test(e.e)); if (roof) { items.push({ kind: "lex", entry: roof, word: bare, sufs: [], alts: [] }); continue; } }
+      if (bk === "si" && prev && prev.kind === "plural") { continue; }
       const final = nk === "end" || nk === "punct" || nk === "part" || (nk === "conj" && K(raw[i + 1]) === K("koda"));
       let an = analyzeWord(w);
       if (!an.length && /^[A-Z]/.test(w)) { items.push({ kind: "name", word: bare }); continue; }
       let near = null;
       if (!an.length && (near = nearestAnalysis(bare))) an = near.an.map((a) => Object.assign({}, a, { word: bare, approx: { from: bare, to: near.cand } }));
       if (!an.length) { items.push({ kind: "unknown", word: bare }); continue; }
-      an = rescore(an, final, nk);
-      const top = an[0];
+      const pv = items[items.length - 1], owned = !!pv && (pv.kind === "pron" && pv.fw.cs === "gen" || pv.kind === "dem" && !pv.fw.pron);
+      an = attested(rescore(an, final, nk, owned));
+      let top = an[0];
       // 'lo' in mid-sentence is the instrumental postposition, not the question particle
       if (top.kind === "part" && top.fw.q === "tag" && !final) { items.push({ kind: "case", fw: { kind: "case", cs: "ins", en: "with" }, word: bare }); continue; }
+      // the word before settles a few roots: Afe' gito 'open the door', … mi dayo 'don't beat …', aya bwsido 'sings well'
+      if (top.kind === "exist" && prev && prev.kind === "case" && prev.fw.cs === "acc" && /^da(?:to|yo|ne|do)$/.test(bk)) { const hit = analyzeWord("dañ" + bk.slice(2)).find((a) => a.kind === "lex"); if (hit) top = Object.assign({}, hit, { word: bare }); }
+      if (top.kind === "lex" && (top.sufs || []).some((x) => x.t)) {
+        // fish and a verb in ha-: "catch", not "come"
+        if (K(top.entry.a) === "ha" && items.some((x) => x.entry && /^fish\b/.test(x.entry.e))) { const hit = (L.ap("ha'") || []).find((e) => /catch/.test(e.e)); if (hit) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, hit, { p: "v", e: "catch" }) }); }
+        const root1 = K(top.entry.a), seen = items.slice(-3).filter((x) => x.entry).map((x) => x.entry.e).join(" ");
+        if (root1 === "gi" && /\b(?:door|gate|window)\b/.test(seen)) top = Object.assign({}, top, { entry: Object.assign({}, L.ap("gi").find((e) => e.id === "ta1040") || top.entry, { e: "open" }) });
+        else if (root1 === "nu" && /\b(?:cloth|clothes|clothing|shirt|garment|blanket|shawl|skirt|dress)\b/.test(seen)) { const hit = (L.ap("nu") || []).find((e) => /^to wash cloth/.test(e.e)); if (hit) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, hit, { p: "v", e: "wash" }) }); }
+        // bunando "wants (to have)": DAL Qo gari bunando 'I wish to own a car'; bagwto: "bring"
+        else if (root1 === "bu" && (top.sufs || []).some((x) => x.d === "want")) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, top.entry, { p: "v", e: "want" }), sufs: top.sufs.filter((x) => x.d !== "want") });
+        else if (root1 === "bagw") top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, top.entry, { p: "v", e: "bring" }) });
+        // tama-: "not hear", unless there is something to drink
+        else if (/^(?:to )?drink/.test(top.entry.e) && /^ta(?!ñ|n)/.test(bk) && !/\b(?:water|tea|beer|milk|liquor|wine|juice|coffee|medicine|soup|drink)\b/.test(seen)) { const hit = (L.ap("ta") || []).find((e) => /^listen/.test(e.e)); if (hit) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, hit, { e: "listen" }) }); }
+        // a hen and pw-: "lay an egg"; food or fruit and amiñ-: "be cooked, ripe" (not ami'- "put out a fire")
+        else if (root1 === "pw" && /\b(?:hen|chicken|fowl|duck|bird)\b/.test(seen)) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, top.entry, { p: "v", e: "lay an egg" }) });
+        else if (root1 === "ami" && /\b(?:rice|fruit|mango|banana|vegetables?|meat|food|apple|plum|peach|curry|grain|crop)\b/.test(seen)) { const hit = (L.ap("amiñ") || []).find((e) => /cooked/.test(e.e)); if (hit) top = Object.assign({}, top, { fixed: true, entry: Object.assign({}, hit, { p: "v", e: "ripen" }) }); }
+        // sa mwdo: "make tea"
+        else if (root1 === "mw" && items.length && K(items[items.length - 1].word) === "sa") { const tea = (L.ap("sa") || []).find((e) => e.e === "tea" && e.p === "n"); if (tea) items[items.length - 1] = { kind: "lex", word: items[items.length - 1].word, entry: tea, sufs: [], alts: items[items.length - 1].alts, fixed: true }; }
+        else if (root1 === "bwsi") top = Object.assign({}, top, { entry: Object.assign({}, top.entry, { p: "v", e: "sing" }) });
+      }
+      if (top.kind === "lex" && top.entry.p === "num" && !(top.sufs || []).length) { const v = NUMWORD[(String(top.entry.e).match(/[a-z]+/i) || [""])[0].toLowerCase()]; if (v) { items.push({ kind: "num", value: v, word: bare, entry: top.entry }); continue; } } // azì, hime …
       items.push(Object.assign({}, top, { alts: an.slice(1, 9), final }));
     }
     // choose between meanings of the same spelling by the rest of the sentence
@@ -444,7 +528,8 @@
         flush(); out.push({ kind: "np", pron: it.fw, words: [it.fw.en], cs: it.fw.cs, items: [it], person: it.fw.p }); continue;
       }
       if (it.kind === "dem") {
-        if (it.fw.pron && !(nx && (nx.kind === "lex" && nx.entry.p === "n" && !(nx.sufs || []).length))) { flush(); out.push({ kind: "np", words: [it.fw.en], cs: "nom", items: [it], dem: true }); continue; }
+        if (it.fw.pron && it.fw.cs && np && np.words.length) { np.cs = it.fw.cs; np.items.push(it); flush(); continue; } // swka tarw simi: "this shirt" (object)
+        if (it.fw.pron && (it.fw.cs || !(nx && (nx.kind === "lex" && nx.entry.p === "n" && !(nx.sufs || []).length)))) { flush(); out.push({ kind: "np", words: [it.fw.en], cs: it.fw.cs || "nom", items: [it], dem: true }); continue; }
         newNP(); np.det = it.fw.en; np.items.push(it); continue;
       }
       if (it.kind === "case") {
@@ -585,7 +670,7 @@
   /** Verb phrase in English from root gloss + suffix chain. */
   function verbEnglish(gloss, sufs, person, opts) {
     if (/^be /.test(gloss) || sufs.some((x) => x.d === "cop" || x.d === "comp")) {
-      const pred = gloss.replace(/^be /, "") + (sufs.some((x) => x.d === "comp") ? "er" : "");
+      const pred = (sufs.some((x) => x.d === "too") ? "too " : sufs.some((x) => x.d === "most") ? "most " : "") + gloss.replace(/^be /, "") + (sufs.some((x) => x.d === "comp") ? "er" : "");
       const t0 = (sufs.find((x) => x.t && x.t !== "already") || {}).t;
       const neg0 = sufs.some((x) => x.neg || x.t === "pastneg");
       const pst = t0 === "past" || t0 === "past1|imp" || t0 === "pastneg";
@@ -624,6 +709,12 @@
     if (t === "purp") return { text: "to " + V.inf, purpose: true };
     if (t === "seq") return { text: (third ? V.pres3 : V.inf), seq: true };
     if (t === "nmlz") return { text: (neg ? "does not " + V.inf : (third ? V.pres3 : V.inf)), rel: true };
+    if (t === "after" || t === "when") return { text: (t === "when" ? "while " : "after ") + V.ger, purpose: true };
+    if (t === "though") return { text: "even if " + (neg ? "not " : "") + V.ger, purpose: true };
+    if (t === "before" || t === "until" || t === "without") return { text: t + " " + V.ger, purpose: true };
+    if (t === "notyet") return { aux: has + " not", main: V.part + " yet", q, auxQ: has };
+    if (t === "maynot") return { aux: "may not", main: "be able to " + V.inf, q };
+    if (d.includes("can") && t === "pastneg") return { aux: "could not", main: V.inf, q, auxQ: "could" };
     if (t === "mustnot") return { aux: "must not", main: lead + V.inf, q };
     if (d.includes("can")) return { aux: neg ? "cannot" : "can", main: lead + V.inf, q, auxQ: "can", neg };
     if (d.includes("should") && !t) return { aux: neg ? "should not" : "should", main: V.inf, q, auxQ: "should" };
@@ -764,7 +855,7 @@
     if (exist && !verb) {
       const neg = exist.it.fw.neg;
       const sufs = exist.it.sufs || [];
-      const past = sufs.some((s) => s.t === "past" || s.t === "past1|imp");
+      const past = exist.it.fw.past || sufs.some((s) => s.t === "past" || s.t === "past1|imp");
       if (subj && locText.length) {
         const be = person === "1sg" ? (past ? "was" : "am") : person === "3sg" ? (past ? "was" : "is") : (past ? "were" : "are");
         if (o.q) return { text: `${be} ${S} ${neg ? "not " : ""}${locText.join(" ")}`, subj };
@@ -795,7 +886,7 @@
     // equational: X Y (sw)
     if (!verb && (cop || (subj && pred))) {
       const past = cop && cop.it.fw.past;
-      const neg = cop && (cop.it.sufs || []).some((s) => s.neg);
+      const neg = cop && (cop.it.fw.neg || (cop.it.sufs || []).some((s) => s.neg));
       const be = person === "1sg" ? (past ? "was" : "am") : (person === "3sg" ? (past ? "was" : "is") : (past ? "were" : "are"));
       const P = pred ? npEnglish(pred, "pred") : "";
       const Pt = pred && !pred.adjPred && !pred.pron && !pred.proper && !(pred.gen && pred.gen.length) && !pred.det ? articled(P, pred.plural) : P;
@@ -900,7 +991,7 @@
     L.entries.forEach((e) => (e.rec && e.rec.x || []).forEach(([ap, en]) => { const k = key(ap); if (!RTM.has(k)) RTM.set(k, { en, note: "Example from the Tanw Aguñ dictionary (s.v. " + e.a + ")" }); }));
     if (root.APATANI_DAL && Array.isArray(root.APATANI_DAL.examples)) root.APATANI_DAL.examples.forEach((x) => { const k = key(x.ap); if (k && x.en && !RTM.has(k)) RTM.set(k, { en: x.en, note: "Example from DAL (s.v. " + (x.h || "") + ")" }); });
     (root.APATANI_EXTRA_EXAMPLES || []).forEach((x) => { const k = key(x.ap); if (k && x.en && !RTM.has(k)) RTM.set(k, { en: x.en, note: x.note || "Example sentence" }); });
-    (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => RTM.set(key(c.ap), { en: c.en, note: "Your saved correction" }));
+    (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => !/[\u0900-\u097F]/.test(c.en) && RTM.set(key(c.ap), { en: c.en, note: "Your saved correction" }));
     return RTM;
   }
   function resetMemory() { RTM = null; }
@@ -942,6 +1033,14 @@
   }
 
   // ------------------------------------------------------------------ public API
+  /** English says a few things without the noun: "the rain rains" is "it is raining", "wash cloth the cloth" is "wash the clothes". */
+  const tidy = (en) => en
+    .replace(/\blayed\b/g, "laid")
+    .replace(/\b(the) rain rains\b/gi, (m, a) => (a === "The" ? "It" : "it") + " is raining")
+    .replace(/\b(the) rain ((?:(?:will|may|might|must|should|can|could|did|does|has|is|not|also|already) )*)(rain(?:ed|ing|s)?)\b/gi, (m, a, x, v) => (a === "The" ? "It " : "it ") + x + v)
+    .replace(/\b(do|does|did|doing|done) ((?:the|some|my|your|his|her|our|their) )?tea\b/g, (m, v, d) => ({ do: "make", does: "makes", did: "made", doing: "making", done: "made" })[v] + " " + (d || "") + "tea")
+    .replace(/\b(wash(?:ed|es|ing)?) cloth(?: (?:the|some) cloth(?:es|s)?)?\b/g, "$1 the clothes");
+
   function translate(text, opts) {
     opts = opts || {};
     const result = { input: text, direction: "ap-en", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [], approx: [] };
@@ -964,7 +1063,7 @@
       let en;
       if (mem) en = mem.en;
       else {
-        try { en = generate(phrases(items), items, s); } catch (e) { en = words.map((w) => w.en).join(" "); result.notes.push("Could not build a sentence for '" + s + "'; showing the word-by-word gloss."); }
+        try { en = tidy(generate(phrases(items), items, s)); if (items[0].kind === "verbroot") en = en.replace(/^If,/, "If it " + items[0].fw.en + "s,"); } catch (e) { en = words.map((w) => w.en).join(" "); result.notes.push("Could not build a sentence for '" + s + "'; showing the word-by-word gloss."); }
       }
       result.sentences.push({ ap: s, en, words, memory: !!mem, memNote: mem ? mem.note : null, gloss: words.map((w) => w.en).join("  ") });
       result.words.push(...words);
@@ -983,5 +1082,5 @@
     return result;
   }
 
-  root.ApataniAp2En = { translate, analyzeWord, analyzeSentence, resetMemory, glossItem };
+  root.ApataniAp2En = { translate, SUF, analyzeWord, analyzeSentence, resetMemory, glossItem };
 })(typeof window !== "undefined" ? window : globalThis);

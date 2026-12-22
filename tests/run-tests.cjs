@@ -133,6 +133,53 @@ for (const [s] of en2ap) {
   if (back.coverage < 1) { fail++; console.log(`FAIL round trip  ${s}  (${Math.round(back.coverage * 100)}% of words analysed)`); } else pass++;
 }
 
+// ---------- Hindi, straight to and from Apatani (hi2ap.js, ap2hi.js) ----------
+const HA = c.ApataniHi2Ap, AH = c.ApataniAp2Hi, raw = { noMemory: true };
+const hiCase = (name, got, wants, nots) => {
+  const bad = wants.filter((w) => !got.includes(w)), extra = (nots || []).filter((w) => got.includes(w));
+  if (!bad.length && !extra.length) pass++; else { fail++; console.log(`FAIL ${name}  want ${bad.concat(extra.map((x) => "no " + x)).join(", ")} in: ${got}`); }
+};
+for (const [s, wants, nots] of [
+  ["कल मैं ज़ीरो जाऊँगा।", ["Qo aarda Ziro ho iñci"]],
+  ["मेरी माँ खाना बना रही है।", ["Qwka ane apiñ mwdo"]],
+  ["अगर बारिश होगी तो हम घर पर रहेंगे।", ["Mwdó hu koda", "qunu ude ho"]],
+  ["क्या बारिश होगी?", ["mwdó hukiñdo?"]],
+  ["अपने हाथ धोओ।", ["yasw'to"]],
+  ["तुम्हारे बच्चे कहाँ हैं?", ["na?"]],
+  ["यह लाल गाड़ी है।", ["gari lañcañ"]],            // not the verb गाड़ना
+  ["मैं काम कर रहा हूँ।", ["mwgò mwdu"]],            // aji mw- is work in the fields
+  ["पिछले महीने बारिश हुई।", ["Inekunw pwlo"]],      // DAL: Inekunw pwlo 'Last month'
+  ["वह सरकारी दफ़्तर में काम करता है।", ["opis सरकारी ho"], ["⟨"]],
+  ["मेरे पैर में चोट लगी है।", ["Qwka alì ho une"]],
+  // no Apatani word: the Hindi word stays, in Devanagari, never in brackets or in English
+  ["सरकार ने नया अस्पताल बनाया।", ["सरकार", "haspatvr"], ["⟨"]],
+  ["मोबाइल चार्ज कर दो।", ["मोबाइल", "चार्ज mwto"], ["⟨"]]
+]) hiCase("hi→ap  " + s, HA.translate(s, raw).text, wants, nots);
+for (const [s, wants, nots] of [
+  ["Qo swlo apiñ dwdu.", ["मैं आज खाना खा रहा हूँ।"]],
+  ["Mòkw oho milo hiñe dùu.", ["उसके तीन बेटे हैं।"]],
+  ["Mwdó hukima.", ["बारिश नहीं होगी।"]],
+  ["Mwdó hu koda, qo intema.", ["अगर बारिश", "मैं नहीं जाऊँगा"]],
+  ["Qo qwi soe mi ha'to.", ["मैंने एक मछली पकड़ी।"]],
+  ["Tarw nuto.", ["कमीज़ धोओ।"]],
+  ["Mò opis सरकारी ho mwgò mwdo.", ["वह सरकारी दफ़्तर में काम कर रहा है।"]],
+  ["Paro' pwne.", ["मुर्गी ने अंडा दिया।"]],
+  ["Qo hwba' pwlo Delhi ho iñci.", ["मैं अगले महीने दिल्ली जाऊँगा।"]],
+  ["More hokw yasañ bagwto.", ["जंगल से लकड़ी लाओ।"]],
+  ["सरकार haspatvr niti mwne.", ["सरकार", "अस्पताल"], ["⟨"]]
+]) hiCase("ap→hi  " + s, AH.translate(s, raw).text, wants, nots);
+for (const [s, want] of [["Mwdó hudo.", "It is raining."], ["Mwdó hukima.", "It will not rain."], ["Yasañ bagwto.", "brought"], ["Inekunw pwlo mwdó hune.", "It rained last month."], ["Mò pufe nudo.", "wash"], ["Mwdó hu koda, qo intema.", "If it rains, I will not go."]]) hiCase("ap→en  " + s, AP.translate(s, raw).text, [want]);
+// A sentence in, the same sentence back
+for (const s of ["मैं घर जा रहा हूँ।", "बच्चा खेत में खेल रहा है।", "मुझे पानी दो।"]) {
+  const mid = HA.translate(s, raw).text, back = AH.translate(mid, raw).text;
+  if (back === s) pass++; else { fail++; console.log(`FAIL hindi round trip  ${s} → ${mid} → ${back}`); }
+}
+// Every string the page shows in Hindi mode has its Hindi text
+{ const src = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8"), hi = fs.readFileSync(path.join(__dirname, "../js/i18n/hi.js"), "utf8");
+  const used = [...src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"/g)].map((m) => m[1]).concat([...(src.match(/const NOTE = \{[\s\S]*?\};/) || [""])[0].matchAll(/: "((?:[^"\\]|\\.)+)"/g)].map((m) => m[1]));
+  const missing = [...new Set(used)].filter((x) => /[a-z]{3}/i.test(x) && !hi.includes(JSON.stringify(x).slice(1, -1).replace(/\\\\/g, "\\")));
+  if (!missing.length) pass++; else { fail++; console.log("FAIL no Hindi text for: " + missing.join(" | ")); } }
+
 // Dictionary coverage on a broader English sentence list.
 const S = fs.readFileSync(path.join(__dirname, "sentences_en.txt"), "utf8").split("\n").filter(Boolean);
 let cov = 0;

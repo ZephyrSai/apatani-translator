@@ -72,12 +72,23 @@
     "teach|v": ["kagw", "DAL kagii"],
     "aunt|n": ["ata", "TA ata"],
     "field|n": ["aji", "DAL: Aba-amanyi aji miidu 'Mom and dad are working in the fields'"],
-    "work|v": ["aji mw", "DAL aji miidu 'work (in the fields)'"]
+    "work|v": ["mwgò mw", "DAL: Qo bwfo kw mwgo mwladoku 'I have been working since yesterday' (work + do; aji mw is work in the fields)"]
   };
 
   // ------------------------------------------------------------------ tokenising
+  // Apatani personal and place names in the dictionaries' example sentences, so the parser reads them as names
+  const AP_NAMES = "Tapu Kago Tage Tara Yami Taser Kanya Dumi Yalyo Kanno Kano Tayung Tadde Obing Opi Sulu Hage Tamo Loder Unka Taki Tari Anya Akku Yampi Richo Manu Tallo Anyo Ropo Omo Pussang Disung Ampi Rinyo Wado Yasing Punyang Sira Lampung Tapa Gambo Tana Yamang Koj Duyu Nani Hibu Michi Punyo Dani Tasso Ladi Yaapa Obin Naku Tatu Ommo Apa Bamin";
+  const AP_PLACES = "Ziro Itanagar Hapoli Hong Hari Bulla Hija Dutta Mudang Daporijo Naharlagun Tawang Pasighat Likabali Guwahati Assam Arunachal Delhi";
+  let namesAdded = false;
+  /** "he/she", "him/her", "apple/orange": take the first. */
+  const oneOf = (text) => String(text).replace(/\b(he|she|him|her|his|hers)\/(he|she|him|her|his|hers)\b/gi, "$1").replace(/\b([A-Za-z]{2,})\/([A-Za-z]{2,})\b/g, "$1");
   function tokenize(text) {
     const nlp = root.nlp;
+    if (!namesAdded && nlp.addWords) {
+      const w = {}; AP_NAMES.split(" ").forEach((n) => { w[n.toLowerCase()] = "Person"; }); AP_PLACES.split(" ").forEach((n) => { w[n.toLowerCase()] = "Place"; });
+      nlp.addWords(w); namesAdded = true;
+    }
+    text = oneOf(text);
     const doc = nlp(text);
     doc.compute("root");
     const sents = doc.json({ terms: { normal: true, root: true, implicit: true, tags: true } });
@@ -149,7 +160,7 @@
     from: "abl", with: "with", by: "ins", for: "dat", of: "of", until: "till", till: "till", through: "perl", via: "perl",
     than: "than", near: "near", about: "about", under: "under", above: "above", behind: "behind", without: "without",
     like: "like", after: "after", before: "before", during: "loc", across: "perl", around: "loc", among: "middle", between: "middle",
-    over: "above", below: "under", beneath: "under", beside: "near", outside: "outside", inside: "inside", up: "loc", down: "loc"
+    because: "because", beforeN: "beforeN", front: "front", middle: "middle", over: "above", below: "under", beneath: "under", beside: "near", outside: "outside", inside: "inside", up: "loc", down: "loc"
   };
 
   // ------------------------------------------------------------------ noun phrases
@@ -282,6 +293,8 @@
       if (!t) break;
       if (j > i && isPunctBreak(toks[j - 1])) break;
       if (NEG.has(t.n) && t.n !== "no") { vg.neg = true; continue; }
+      // "is still eating", "have just come": the adverb does not end the verb group
+      if (/^(?:still|just|already|now|only|always|also|really|finally|recently)$/.test(t.n) && vg.aux.length && !vg.main && toks[j + 1] && isVerbTok(toks[j + 1])) { vg.advs.push(t); continue; }
       if (t.n === "no" && vg.aux.length && !vg.main) { vg.neg = true; continue; }
       if (MODALS[t.n] && !vg.main) {
         if (t.n === "will" && isNounTok(toks[j + 1]) && has(t, "Noun")) break;
@@ -294,7 +307,11 @@
         vg.main = t; vg.mainLemma = "do"; if (t.n === "did") vg.tense = "past"; j++; break;
       }
       if (AUX_HAVE.has(t.n) && !vg.main) {
-        const nx = toks[j + 1], nx2 = toks[j + 2];
+        const adv = toks[j + 1] && /^(?:still|just|already|now|only|always|also|really|finally|recently|never|ever)$/.test(toks[j + 1].n) ? 1 : 0;
+        const nx = toks[j + 1 + adv], nx2 = toks[j + 2 + adv];
+        const pp = (x) => x && (has(x, "PastTense") || has(x, "Participle") || /^(?:come|become|run|put|cut|hit|read|let|set|shut|cost|hurt|been)$/.test(x.n));
+        if (adv && pp(nx)) { vg.perf = true; vg.aux.push(t); if (t.n === "had") vg.tense = "past"; continue; }
+        if (nx && pp(nx) && !has(nx, "Noun") && nx.n !== "been") { vg.perf = true; vg.aux.push(t); if (t.n === "had") vg.tense = "past"; continue; }
         if (nx && nx.n === "to" && nx2 && isVerbTok(nx2)) { vg.modal = "must"; if (t.n === "had") vg.tense = "past"; j++; continue; }
         if (nx && (NEG.has(nx.n) && nx2 && (has(nx2, "PastTense") || has(nx2, "Participle") || AUX_BE.has(nx2.n)) || has(nx, "PastTense") || has(nx, "Participle") || (nx.n === "been") || (has(nx, "Adverb") && nx2 && (has(nx2, "PastTense") || has(nx2, "Participle"))))) {
           vg.perf = true; vg.aux.push(t); if (t.n === "had") vg.tense = "past"; continue;
@@ -309,6 +326,7 @@
         if (nx && nx.n === "going" && nx2 && nx2.n === "to" && toks[j + 3] && isVerbTok(toks[j + 3])) { vg.going = true; j += 2; continue; }
         if (nx && (nx.n === "able") && nx2 && nx2.n === "to") { vg.modal = "can"; j += 2; continue; }
         if (nx && has(nx, "Gerund")) { vg.prog = true; vg.aux.push(t); continue; }
+        if (nx && nx2 && has(nx2, "Gerund") && /^(?:still|just|already|now|always|also|really|only)$/.test(nx.n)) { vg.prog = true; vg.aux.push(t); continue; }
         if (nx && NEG.has(nx.n) && nx2 && has(nx2, "Gerund")) { vg.prog = true; vg.aux.push(t); continue; }
         if (nx && (has(nx, "PastTense") || has(nx, "Participle")) && !has(nx, "Adjective") && !isNounTok(nx)) { vg.passive = true; vg.aux.push(t); continue; }
         if (nx && NEG.has(nx.n) && nx2 && (has(nx2, "Participle") || has(nx2, "PastTense")) && !has(nx2, "Adjective")) { vg.passive = true; vg.aux.push(t); continue; }
@@ -488,7 +506,7 @@
       }
       if (isPrep(t) && t.n !== "than") {
         if (t.n === "like" && cl.vg.mainLemma !== "be") { /* verb 'like' handled elsewhere */ }
-        if (j + 1 < end && toks[j + 1] && ["who", "which", "that"].includes(toks[j + 1].n)) break;
+        if (j + 1 < end && toks[j + 1] && (["who", "which"].includes(toks[j + 1].n) || (toks[j + 1].n === "that" && !(isNounTok(toks[j + 2]) || isAdjTok(toks[j + 2]))))) break;
         const np = parseNP(toks, j + 1, end);
         if (np) { cl.pps.push({ prep: t.n, np: np.np }); j = np.j; continue; }
         if (has(t, "Particle") || t.n === "up" || t.n === "down") { j++; continue; }
@@ -503,7 +521,7 @@
       }
       if (cl.vg.copula || cl.there) {
         if (t.n === "very" || t.n === "really" || t.n === "so" || t.n === "too" || t.n === "quite") {
-          if (isAdjTok(toks[j + 1]) && !isNounTok(toks[j + 2] || null)) { cl.very = true; j++; continue; }
+          if (isAdjTok(toks[j + 1]) && !isNounTok(toks[j + 2] || null)) { cl.very = true; if (t.n === "too") cl.excess = true; j++; continue; }
         }
         // "the most beautiful": superlative with "most"
         if ((t.n === "most" || (t.n === "the" && toks[j + 1] && toks[j + 1].n === "most")) && !cl.predAdj) {
@@ -746,22 +764,51 @@
     if (!v || v.inferred || v.src === "grammar" || /^-|-$|\s/.test(v.ap)) return null;
     return W(attach(v.ap, "nwñ"), lemma, v.src, "noun", `No noun entry for “${lemma}”: made from the verb ${v.ap} (${v.note || lemma}) + -nwñ, which turns a verb into a noun (heñ 'love' → heñnwñ).`, { inferred: true, root: v.ap, au: v.au });
   }
+  // Hindi words (tok.hi) are looked up by js/core/hi2ap.js
+  let HI = null;
   function lexNoun(head) {
+    if (head && head.tok && head.tok.hi && HI) return HI.noun(head.tok);
     return lexNoun0(head) || (head && nounFromVerb(singular(head.lemma) || head.lemma)) || (head && head.tok && lexNoun0(head, true)) || (head && head.tok && approx(head.lemma, "n", (via) => lexNoun0({ tok: Object.assign({}, head.tok, { text: via, n: via, cap: false }), lemma: via })));
   }
-  function lexVerb(lemma, particle) {
+  function lexVerb(lemma, particle, tok) {
+    if (tok && tok.hi && HI) return HI.verb(tok);
     return lexVerb0(lemma, particle) || lexVerb0(lemma, particle, true) || approx(lemma, "v", (via) => lexVerb0(via));
   }
   function lexAdj(tok) {
+    if (tok.hi && HI) return HI.adj(tok);
     return lexAdj0(tok) || lexAdj0(tok, true) || approx(tok.lemma || tok.n, "a", (via) => lexAdj0(Object.assign({}, tok, { lemma: via, n: via })));
   }
   function lexAdv(tok) {
+    if (tok.hi && HI) return HI.adv(tok);
     return lexAdv0(tok) || lexAdv0(tok, true) || approx(tok.n, "r", (via) => lexAdv0(Object.assign({}, tok, { n: via })));
   }
 
+  // Hindi input (js/core/hi2ap.js): a word neither dictionary has stays in Hindi, which speakers know and
+  // already borrow from. A verb is borrowed as the word + mw 'do' (DAL: cheat mwfido, join mwdopa).
+  function hindiWord(tok, role) {
+    return W(tok.hiBase || tok.hi, tok.hi, "hindi", role || "", "No Apatani word in our sources: the Hindi word is kept", { hi: true });
+  }
   function unknown(word, role) {
+    if (word && typeof word === "object") { if (word.hi) return hindiWord(word, role); word = word.text || word.n; }
     const sugg = L.suggestEn(word, 3);
     return W("⟨" + word + "⟩", word, "unknown", role || "", sugg.length ? "Not in the dictionary. Close entries: " + sugg.map((s) => s.en + " = " + s.a).join(", ") : "Not in the dictionary — add it under Storage › Custom words.");
+  }
+
+  /** A phrase with no verb the parser can use ("More beautiful.", "One generation."): each content word from the dictionary. */
+  function wordByWord(toks) {
+    const out = [];
+    toks.forEach((t) => {
+      if (DET.has(t.n) || AUX_BE.has(t.n) || /^(to|of|so|as|it|just|really|do|does|did)$/.test(t.n)) return;
+      if (PRON[t.n]) { const [p, c] = PRON[t.n]; out.push(W(pronForm(p, { nom: "nom", acc: "acc", gen: "gen", poss: "poss", genacc: "gen" }[c] || "nom"), t.n, "grammar", "pron")); return; }
+      const F = { and: "andNoun", but: "but", or: "or", if: "if", who: "who", what: "what", where: "where", why: "why", how: "how", this: "this", that: "that" }[t.n];
+      if (F) { out.push(W(FW[F].form || FW[F].pre, t.n, "grammar", "fn")); return; }
+      if (PREPS[t.n] === "loc") { out.push(W("ho", t.n, "grammar", "case")); return; }
+      const n = NUM.parseEnglish(t.n);
+      if (n != null && NUM.toWords(n)) { out.push(W(NUM.toWords(n), t.n, "number", "num")); return; }
+      const w = (isAdjTok(t) && lexAdj(t)) || (isVerbTok(t) && lexVerb(verbLemma(t))) || (has(t, "Adverb") && lexAdv(t)) || lexNoun(nounInfo(t)) || lexAdj(t) || lexVerb(verbLemma(t));
+      out.push(w || (t.cap ? W(t.text, t.text, "name", "name") : unknown(t, "")));
+    });
+    return out;
   }
 
   function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
@@ -821,6 +868,8 @@
     const neg = !!v.neg;
     if (v.passive) add("ko", "passive");
     if (ctx.benefactive) add("bi", "for someone");
+    if (v.wrongly && !/xa'?$/.test(root)) add("xa", "wrongly"); // DAL: Kano qwka armyañ mi kexabwne 'Kano wrote my name wrongly'
+    if (v.recip && !/s[uw]'?$/.test(root)) add("sw", v.recip);      // DAL: Molu bwfo pakaswne 'they fought among themselves'; Swka mwsuto 'do it yourself'
     const cat = v.catenative;
     if (ctx.type === "imp") {
       if (cat === "try") add("ka", "try");
@@ -832,7 +881,8 @@
     }
     if (ctx.type === "hort") { add(neg ? "mapa" : "sa", "let's"); return finish(root, parts); }
     if (ctx.type === "let") {
-      if (ctx.letPerson && ctx.letPerson[0] === "1") add("kwneñ pe", "let me");
+      if (neg) add("kwnezo", "don't let"); // DAL: Momi lukwnezo 'Do not let him speak'
+      else if (ctx.letPerson && ctx.letPerson[0] === "1") add("kwneñ pe", "let me");
       else add("kwneto", "let him/her/them");
       return finish(root, parts);
     }
@@ -865,12 +915,14 @@
     }
     if (v.tense === "past" || (v.perf && v.tense === "past")) {
       if (neg) add(conj ? "ma" : "mane", "did not");
-      else if (v.perf) add(conj ? "twku" : "neku", "had (done)");
+      else if (v.perf && !(ctx.onObject && !conj)) add(conj ? "twku" : "neku", "had (done)");
+      else if (ctx.onObject && !conj) add("bwne", "past: done to something (-bw completed + -ne)");
       else add(conj ? "to" : "ne", "past");
       return finish(root, parts);
     }
     if (v.perf) {
       if (neg) add(conj ? "ma" : "mane", "has not");
+      else if (ctx.onObject && !conj) add("bwne", "has done to something (-bw completed + -ne)");
       else add(conj ? "twku" : "neku", "has (done) already");
       return finish(root, parts);
     }
@@ -889,6 +941,13 @@
   function genNP(np, cs, ctx) {
     const out = [];
     if (!np) return out;
+    if (np.possOnly) return genNP(np.possOnly, "poss", ctx); // "is mine": qwkw
+    if (np.head && np.head.who) {
+      if (cs === "acc") return [W(FW.whom ? FW.whom.form : "humi", "whom", "grammar", "wh")];
+      if (cs === "gen") return [W(FW.whose.form, "whose", "grammar", "wh")];
+      if (cs === "with") return [W(FW.whose.form, "whose", "grammar", "wh")];
+      return [W(FW.who.form, "who", "grammar", "wh")].concat(cs && cs !== "nom" ? postpos(cs, np) : []);
+    }
     if (np.coord) {
       const first = Object.assign({}, np, { coord: null, plural: np.head && np.head.tok ? (has(np.head.tok, "Plural")) : false });
       out.push(...genNP(first, cs === "poss" ? "gen" : null, ctx));
@@ -906,7 +965,9 @@
     }
     // possessor
     if (np.poss) {
-      if (np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), "(" + np.poss.pron + " possessor)", "grammar", "poss"));
+      if (np.poss.own && np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), "own", "grammar", "poss", "speakers mostly say 'my', 'your', 'his' for one's own (DAL: Qwmi nwka tarw mi … bifa pe 'Give me your cloth …')"));
+      else if (np.poss.own) out.push(W("ato", "own", "DAL", "poss", "ato 'own' (DAL: Ato abi-tarw mi gwto 'Wear your own clothes!')"));
+      else if (np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), "(" + np.poss.pron + " possessor)", "grammar", "poss"));
       else if (np.poss.np) { out.push(...genNP(np.poss.np, null, ctx)); out.push(W("ka", "'s", "grammar", "gen")); }
     }
     if (np.of) { out.push(...genNP(np.of, null, ctx)); out.push(W("ka", "of", "grammar", "gen")); }
@@ -929,21 +990,25 @@
       else out.push(W(attach(NUM.toWords(np.ord), "nwpa"), ordinalWord(np.ord), "number", "num", "numeral + -nwpa (ordinal; Kumari 2023 fieldwork, CC BY 4.0: hiŋɪ-nɘpa milɘbo 'third man'). One source only: check with a speaker."));
     }
     // modifier nouns
-    np.mods.forEach((m) => { const w = lexNoun({ tok: m, lemma: m.lemma || m.n }) || unknown(m.n, "noun"); out.push(w); });
+    np.mods.forEach((m) => { const w = lexNoun({ tok: m, lemma: m.lemma || m.n }) || unknown(m, "noun"); out.push(w); });
     // head
     if (np.head) {
+      if (np.head.num) { out.push(W(NUM.toWords(np.num), String(np.num), "number", "num")); if (cs) out.push(...postpos(cs, np)); return out; }
+      if (np.head.demPron && cs === "acc") { out.push(/^th[ie]s/.test(np.head.demPron) ? W("simi", np.head.demPron, "DAL", "pron:acc", "DAL: Simi mwtorañso 'Let me finish this first'") : W("hwmi", np.head.demPron, "DAL", "pron:acc", "DAL: Hwmi mwje-mwje mwmapa 'Don't do that over and over'")); return out; }
       if (np.head.demPron) out.push(W(np.head.demPron === "this" || np.head.demPron === "these" ? "si" : FW.that.post, np.head.demPron, "grammar", "dem"));
+      else if (np.head.quantPron === "some") out.push(W(FW.something.form, "something", "grammar", "pron"));
       else if (np.head.quantPron) out.push(quantWord(np.head.quantPron) || W("⟨" + np.head.quantPron + "⟩", np.head.quantPron, "unknown"));
-      else if (np.head.gerund) { const v = lexVerb(verbLemma(np.head.gerund)); out.push(v ? W(attach(v.ap, "nwñ"), np.head.gerund.n, v.src, "noun", "verb + -nwñ (the act of …)") : unknown(np.head.gerund.n, "noun")); }
+      else if (np.head.gerund) { const v = lexVerb(verbLemma(np.head.gerund), null, np.head.gerund); out.push(v ? W(attach(v.ap, "nwñ"), v.en, v.src, "noun", "verb + -nwñ (the act of …)") : unknown(np.head.gerund, "noun")); }
+      else if (np.head.clause) out.push(...genClauseBody(np.head.clause, Object.assign({}, ctx, { noSubj: true, nominalize: true, linker: null })));
       else {
-        const w = lexNoun(np.head) || unknown(np.head.tok.text, "noun");
+        const w = lexNoun(np.head) || (np.head.tok.cap && !np.head.tok.hi ? W(np.head.tok.text, np.head.tok.text, "name", "name") : unknown(np.head.tok, "noun"));
         out.push(w);
       }
     }
     // relative clause (subject relatives: head + object + verb-nwñ)
     if (np.rel) out.push(...genRelative(np.rel, ctx));
     // adjectives follow the noun
-    np.adjs.forEach((a) => { if (np.very) out.push(W(FW.very.form, "very", "grammar", "adv")); out.push(withFocus([npWord(np)], () => lexAdj(a)) || unknown(a.n, "adj")); });
+    np.adjs.forEach((a) => { if (np.very) out.push(W(FW.very.form, "very", "grammar", "adv")); out.push(withFocus([npWord(np)], () => lexAdj(a)) || unknown(a, "adj")); });
     // numbers / quantifiers
     if (np.num != null) {
       const lemma = np.head && np.head.lemma;
@@ -957,6 +1022,8 @@
       out.push(W(FW.plural.form, "(plural)", "grammar", "plural", "atañ marks plural people (DAL: hime atan 'children')"));
     }
     if (np.wh === "howmany") out.push(W(FW.howMany.form, "how many", "grammar", "wh"));
+    if (np.every) out.push(W("karmyañ", "every", "DAL", "quant", "karmyañ 'every' (DAL: Sunday karmyañ mi church iñto! 'Go to church every Sunday!')"));
+    if (np.only) out.push(W(FW.only.form, "only", "grammar", "adv"));
     if (cs && !["nom", "gen"].includes(cs)) out.push(...postpos(cs, np));
     return out;
   }
@@ -976,7 +1043,7 @@
       const c = NUM.classifierFor(headLemma);
       return W((c ? c.clf.replace(/'$/, "") : "xa") + "cehe", "half", "DAL", "quant", c ? `classifier ${c.clf} (${c.gloss}) + -cehe 'half'` : "xacehe 'half (of what is split)'; with a counting classifier the first part changes (ta'- for books: tacehe)");
     }
-    const map = { all: [FW.all.form, "all"], some: null, many: ["anoo", "many"], no: null, few: null, more: null, another: ["ako", "another (one)"], other: null };
+    const map = { all: [FW.all.form, "all"], little: ["ice", "a little"], some: null, many: ["anoo", "many"], no: null, few: null, more: null, another: ["ako", "another (one)"], other: null };
     const m = map[q];
     return m ? W(m[0], m[1], "grammar", "quant") : null;
   }
@@ -1010,12 +1077,14 @@
   function genTime(time) {
     const out = [];
     time.forEach((t) => {
-      if (t.day) { out.push(W(cap(t.day.n), t.day.n, "loan", "time")); out.push(W("ho", "on", "grammar", "case")); return; }
+      if (t.raw) { out.push(...t.raw); return; }
+      if (t.clock) { out.push(W(t.clock, t.clock, "number", "num"), W("baji", "o'clock", "DAL", "time", "DAL: Seminar 10 baji hokw … 'The seminar starts at 10 o'clock'"), W("ho", "at", "grammar", "case")); return; }
+      if (t.day) { out.push(t.day.hi ? hindiWord(t.day, "time") : W(cap(t.day.n), t.day.n, "loan", "time")); out.push(W("ho", "on", "grammar", "case")); return; }
       if (t.key) {
         if (t.key === "every day") { out.push(W("alo kamyañ", "every day", "TA", "time", "Tanw Aguñ: alo kamyañ 'everyday; daily'")); return; }
         const ap = G.timeWords[t.key];
         if (ap) out.push(W(ap, t.key, "TA", "time"));
-        else out.push(unknown(t.key, "time"));
+        else out.push(unknown(t.tok || t.key, "time"));
         return;
       }
       if (t.part) {
@@ -1027,7 +1096,14 @@
       if (t.rel) {
         const key = t.rel + " " + t.unit;
         const ap = G.timeWords[key];
-        out.push(ap ? W(ap, key, "TA", "time") : unknown(key, "time"));
+        if (ap) { out.push(W(ap, key, "TA", "time")); return; }
+        // Inekunw pwlo "last month" (DAL); the same words with a unit Apatani has no word for: Hwba' ⟨week⟩
+        const rel = { next: ["hwba'", "TA", "next; following"], last: ["inekunw", "DAL", "DAL: Inekunw pwlo 'Last month' (the one that has gone)"], this: ["swka", "grammar", "this"] }[t.rel];
+        const unit = { month: "pwlo", year: "azañ" }[t.unit], hiT = t.tok && t.tok.hi ? t.tok.hi.split(" ") : null;
+        out.push(W(rel[0], hiT ? hiT[0] : t.rel, rel[1], "time", rel[2]));
+        if (unit) out.push(W(unit, hiT ? hiT[1] : t.unit, "TA", "time", t.unit));
+        else if (hiT) out.push(hindiWord({ hi: hiT[1] === "हफ़्ते" ? "हफ़्ता" : hiT[1] }, "time"));
+        else { const b = L.best(t.unit, "n"); out.push(b ? W(b.a, t.unit, b.src, "time", b.sense) : unknown(t.unit, "time")); }
       }
     });
     return out;
@@ -1036,6 +1112,7 @@
   function genPP(pp, ctx) {
     const out = [];
     const np = pp.np;
+    if (pp.raw) return pp.raw;
     if (pp.prep === "there") return [W("íñho", "there", "inferred", "place", "íñ- 'that' + ho")];
     if (pp.prep === "here") return [W("so", "here", "TA", "place")];
     let cs;
@@ -1053,6 +1130,12 @@
       case "of": out.push(...genNP(np, "gen", ctx)); out.push(W("ka", "of", "grammar", "gen")); return out;
       case "than": cs = "acc"; break;
       case "after": out.push(...genNP(np, null, ctx)); out.push(W("hela", "after", "grammar", "case", "hela 'and then' (DAL)")); return out;
+      case "like": out.push(...genNP(np, null, ctx)); out.push(W("hwfañ", "like", "DAL", "case", "hwfañ 'like, just as' (DAL: Mo, Obing hwfañ, … 'He is …, just like Obing')")); return out;
+      case "because": out.push(...genNP(np, null, ctx)); out.push(W("hopa", "because of", "DAL", "case", "hopa 'therefore, because of' (DAL: … hwka hopa school amato)")); return out;
+      case "without": out.push(...genNP(np, null, ctx)); out.push(W("zimapa", "without", "inferred", "case", "zima 'there is no' + -pa (as in DAL bwso heñdermapa 'without fear')", { inferred: true })); return out;
+      case "about": out.push(...genNP(np, np && np.pron ? "acc" : null, ctx)); if (!(np && np.pron)) out.push(W("mi", "about", "grammar", "case", "the topic of talking or thinking is an object (DAL: Ato-ato mi lukoswsa 'Let's talk about ourselves')")); return out;
+      case "beforeN": out.push(...genNP(np, null, ctx)); out.push(W("hokw", "than", "grammar", "case"), W("agodopa", "before", "inferred", "case", "ago 'earlier' (DAL: Qo momi agoyato 'I came before him')", { inferred: true })); return out;
+      case "behind": out.push(...genNP(np, null, ctx)); out.push(W("kwliñ ho", "behind", "DAL", "case", "DAL: Lampung Tapa kwliñ ho ado 'Lampung is coming behind Tapa'")); return out;
       case "under": case "above": case "near": case "inside": case "outside": case "front": case "middle": {
         const rel = RELATIONAL[PREPS[pp.prep]];
         out.push(...genNP(np, null, ctx));
@@ -1084,12 +1167,14 @@
       if (cl.wh === "who" && cl.whRole === "subj") out.push(W(FW.who.form, "who", "grammar", "wh"));
       else if ((cl.wh === "whatN" || cl.wh === "whichN" || cl.wh === "howmany" || cl.wh === "whoseN") && cl.whRole === "subj") out.push(...genNP(cl.whNP, "nom", ctx));
       else if (cl.wh === "what" && cl.whRole === "subj") out.push(W(FW.what.form, "what", "grammar", "wh"));
-      else if (cl.subj && type !== "imp" && !(v.have && !cl.there) && !cl.there) { // existentials put the thing after the place (genStative)
+      else if (cl.subj && (type !== "imp" || cl.keepSubj) && !(v.have && !cl.there) && !cl.there) { // existentials put the thing after the place (genStative)
         const topic = (v.copula && !cl.subj.pron && cl.subj.rel) || (v.copula && cl.predNP && !cl.subj.pron && (cl.subj.poss || cl.subj.of));
         out.push(...genNP(cl.subj, "nom", ctx));
         if (topic) out.push(W(G.postpositions.top.form, "(topic)", "grammar", "topic"));
+        else if (cl.subj.dem && !cl.subj.coord && !(cl.subj.head && cl.subj.head.demPron) && !(cl.predNP && !v.neg)) out.push(W("si", "(this/that)", "grammar", "topic", "si after 'this/that …' as subject (DAL: Swka tarw si xuku la byadoku 'This shirt is old and worn out')"));
       }
     }
+    const subjLen = out.length;
     // --- time
     out.push(...genTime(cl.time));
     if (cl.wh === "when") out.push(W(v.tense === "past" || (!v.modal && !v.going && v.tense !== "fut" && verbLemma0 && v.main && has(v.main, "PastTense")) ? FW.whenPast.form : FW.whenFut.form, "when", "grammar", "wh"));
@@ -1112,8 +1197,21 @@
       out.push(...genPP(pp, Object.assign({}, ctx, { verbLemma: verbLemma0, wh: cl.wh })));
     });
 
+    (cl.pre || []).forEach((p) => {
+      const sub = genClauseBody(p.clause, { noSubj: !p.clause.subj, linker: p.kind === "for" ? null : p.kind, purpose: p.kind === "for" });
+      out.push(...sub);
+      if (p.kind === "when") out.push(W("ho", "when/while", "grammar", "conj", "-fi ho 'while; when' (DAL -lyi ho)"));
+      if (p.kind === "after") out.push(W("lala", "after", "DAL", "conj", "-la lala 'after …ing' (DAL: Tarw mi nula lala …)"));
+    });
+
     // --- copula / existential / possession
-    if (v.copula || cl.there || v.have) return out.concat(genStative(cl, ctx, person, conj));
+    if (v.copula || cl.there || v.have) {
+      // "easy to come", "time to eat"
+      const inf = cl.inf && cl.inf.vg && cl.inf.vg.main ? genClauseBody(cl.inf, Object.assign({}, ctx, { noSubj: true, purpose: true, linker: null })) : [];
+      const st = genStative(cl, ctx, person, conj);
+      if (cl.stray.length && (cl.predAdj || cl.predNP || cl.obj)) appendStray(cl, inf);
+      return out.concat(inf, st);
+    }
 
     // --- objects (recipient first unless it is a pronoun)
     const objs = [];
@@ -1137,9 +1235,14 @@
     if (cl.than) objs.push(...genNP(cl.than, "acc", ctx));
     out.push(...objs);
 
+    // --- "also / too": ter after the object, or after the subject (DAL: Qo doctor mi ter kapate 'I saw the doctor also')
+    if (cl.also || cl.advs.some((a) => a.n === "also" || (a.n === "too" && !v.copula))) {
+      const ter = W("ter", "also", "DAL", "adv", "ter 'also' (DAL: Qo doctor mi ter kapate 'I saw the doctor also')");
+      if (cl.also === "subj" && subjLen) out.splice(subjLen, 0, ter); else if (objs.length) out.push(ter); else out.splice(subjLen, 0, ter);
+    }
     // --- manner adverbs
     cl.advs.forEach((a) => {
-      if (/^(not|never|just|really|also|still|already|ever|even)$/.test(a.n)) return;
+      if (/^(not|never|just|really|also|too|still|already|ever|even)$/.test(a.n)) return;
       const w = lexAdv(a); if (w) out.push(w);
     });
     if (cl.wh === "how") out.push(W(FW.how.form, "how", "grammar", "wh"));
@@ -1161,9 +1264,9 @@
       return out;
     }
     const lemma = verbLemma0 === "have" ? "have" : verbLemma0;
-    let vw = withFocus([npWord(cl.obj)], () => lexVerb(lemma, v.particle));
+    let vw = withFocus([npWord(cl.obj)], () => lexVerb(lemma, v.particle, v.main));
     if (!vw && lemma === "be") vw = W("sw", "be", "grammar", "verb");
-    if (!vw) { out.push(unknown(v.main.text, "verb")); appendStray(cl, out); if (complOut) out.push(...complOut, W("la", "that", "grammar", "comp")); return out; }
+    if (!vw) { out.push(unknown(v.main, "verb")); appendStray(cl, out); if (complOut) out.push(...complOut, W("la", "that", "grammar", "comp")); return out; }
 
     if (lemma === "want" && !v.catenative && cl.obj) {
       // "want X" -> X bu-nañ-do ('wish to own', DAL)
@@ -1171,7 +1274,9 @@
       v.catenative = "want";
     }
     if (lemma === "rain") { out.length = Math.max(0, out.length); }
-    const ictx = { person, conj, type, benefactive: false, forMe: benefactiveMe, giveMe: giveMe && lemma === "give", future: cl.time.some((t) => t.key === "tomorrow" || t.key === "later" || t.key === "tomorrow morning"), letPerson: v.letSubj ? personOf(v.letSubj) : null };
+    // a definite object marked with mi (and not the light verb "do")
+    const onObject = !!(cl.obj && !cl.iobj && lemma !== "do" && lemma !== "make" && objs.some((w) => w.role === "case" && w.ap === G.postpositions.acc.form || /^pron:acc/.test(w.role)));
+    const ictx = { person, conj, type, onObject, benefactive: false, forMe: benefactiveMe, giveMe: giveMe && lemma === "give", future: !!cl.future || cl.time.some((t) => t.key === "tomorrow" || t.key === "later" || t.key === "tomorrow morning"), letPerson: v.letSubj ? personOf(v.letSubj) : null };
     if (ctx.purpose) {
       out.push(W(attach(vw.ap, "pa"), vw.en, vw.src, "verb", (vw.note || "") + " + -pa 'in order to'", { ...carry(vw), au: vw.au }));
       return out;
@@ -1186,12 +1291,13 @@
     if (ctx.condition || ctx.linker) {
       const form = ctx.linker === "if" ? (v.tense === "past" ? attach(vw.ap, "tw") : vw.ap) : vw.ap;
       const neg = v.neg ? "ma" : "";
-      const suffix = { if: "", when: "fi", while: "fi", after: "la", and: "la", although: "" }[ctx.linker] || "";
+      const suffix = { if: "", when: "fi", while: "fi", after: "la", and: "la", although: "", before: "marañpa", without: "mapa", until: "fihepa" }[ctx.linker] || "";
       const verbForm = attach(attach(form, neg), suffix);
       out.push(W(verbForm, vw.en, vw.src, "verb", vw.note, { ...carry(vw), au: vw.au }));
       if (complOut) out.push(...complOut);
       return out;
     }
+    if (type === "cite") { out.push(W(vw.ap, vw.en, vw.src, "verb", vw.note, { ...carry(vw), au: vw.au })); return out; }
     if (type === "let" && v.letSubj) {
       // "let me sleep" -> qwmi imi-kwneñ pe ; "let him speak" -> mòmi lu-kwneto
       out.unshift(...genNP(v.letSubj, "acc", ctx));
@@ -1245,24 +1351,36 @@
     }
 
     // copula with place: "X is in Y" / "Where is X?"
-    if (cl.wh === "where" || (cl.pps.length && !cl.predNP && !cl.predAdj)) {
+    if (cl.wh === "where" || (cl.pps.length && !cl.predNP && !cl.predAdj && cl.wh !== "howAdj" && !cl.price)) {
+      if (cl.wh === "where" && neg) { out.push(W(G.existentials.negative.form, "is not", "grammar", "exist")); return out; }
       if (cl.wh === "where") { out.push(W("na", "?", "grammar", "q", "na: question particle for 'where/what is…' (P&K: Tage nôo na?)")); return out; }
       const anim = isAnimate(cl.subj);
+      // "I am from Ziro": Qo Ziro hokw (no verb)
+      if (!neg && !past && !v.modal && cl.pps.length === 1 && cl.pps[0].prep === "from" && cl.subj) { if (q) out.push(W("ha", "?", "grammar", "q")); return out; }
       out.push(W(neg ? G.existentials.negative.form : existential(anim, past, conj), "is (there)", "grammar", "exist"));
       if (q) out.push(W("ha", "?", "grammar", "q"));
       return out;
     }
 
+    // "How is X?": X nwtañ do? (DAL: No swsi nwtañ do? 'How are you now?'; Swka tarw si nitañ do? 'How is this shirt?')
+    if (cl.wh === "how" && !cl.predAdj && !cl.predNP) { out.push(W("nwtañ", "how", "DAL", "wh", "DAL: No swsi nwtañ do? 'How are you now?'"), W("do", "is", "grammar", "exist")); return out; }
+    if (cl.price) { out.push(W("ne", "how much", "grammar", "wh"), W("xwdu", "cost", "DAL", "verb", "DAL: Simi ne xwdu? 'How much does it cost?'")); return out; }
+
     // adjective predicate: adjectives behave as stative verbs (DAL kayeyado, pulumane, ayasiido)
     if (cl.predAdj || cl.wh === "howAdj") {
       const tok = cl.predAdj || cl.whAdj;
-      const aw = tok ? withFocus([npWord(cl.subj), cl.subj && cl.subj.pron && cl.subj.pron.n], () => lexAdj(tok) || unknown(tok.n, "adj")) : null;
+      const aw = tok ? withFocus([npWord(cl.subj), cl.subj && cl.subj.pron && cl.subj.pron.n], () => lexAdj(tok) || unknown(tok, "adj")) : null;
       if (cl.than) out.push(...genNP(cl.than, "acc", ctx));
-      if (cl.very) out.push(W(FW.very.form, "very", "grammar", "adv"));
+      if (cl.very && !cl.excess) out.push(W(FW.very.form, "very", "grammar", "adv"));
       if (cl.wh === "how" || cl.wh === "howAdj") out.push(W(FW.how.form, "how", "grammar", "wh"));
-      if (aw && aw.src !== "unknown") {
+      if (aw && aw.src === "hindi") {
+        // a Hindi adjective stays as it is; the verb "be" carries the tense
+        out.push(aw);
+        if (neg) out.push(W(G.existentials.negative.form, "is not", "grammar", "exist")); else out.push(W(existential(false, past, conj), past ? "was" : "is", "grammar", "exist"));
+      } else if (aw && aw.src !== "unknown") {
         let stem = aw.ap;
         if (aw.comparative || cl.than) stem = attach(stem, "ya");
+        if (cl.excess) stem = attach(stem, "haja");
         let suf;
         if (neg) suf = past ? (conj ? "ma" : "mane") : "ma";
         else if (past) suf = conj ? "to" : "ne";
@@ -1328,7 +1446,7 @@
     // example sentences from extra sources, when loaded (window.APATANI_EXTRA_EXAMPLES)
     (root.APATANI_EXTRA_EXAMPLES || []).forEach((x) => { const k = norm(x.en); if (k && x.ap && !TM.has(k)) TM.set(k, { ap: x.ap, src: "memory", note: x.note || "Example sentence" }); });
     // user corrections
-    (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => TM.set(norm(c.en), { ap: c.ap, src: "memory", note: "Your saved correction" }));
+    (root.ApataniStorage && root.ApataniStorage.getCorrections ? root.ApataniStorage.getCorrections() : []).forEach((c) => !/[\u0900-\u097F]/.test(c.en) && norm(c.en) && TM.set(norm(c.en), { ap: c.ap, src: "memory", note: "Your saved correction" }));
     return TM;
   }
   function resetMemory() { TM = null; }
@@ -1342,9 +1460,9 @@
   };
 
   // ------------------------------------------------------------------ public API
-  function translateSentence(sent) {
+  function translateSentence(sent, opts) {
     const key = norm(sent.text);
-    const tm = memory().get(key);
+    const tm = opts && opts.noMemory ? null : memory().get(key);
     if (tm) return { words: [W(tm.ap, sent.text, "memory", "sentence", tm.note)], text: tm.ap, memory: true };
     if (SHORT[key]) return { words: [W(SHORT[key][0], SHORT[key][1], "grammar", "interjection")], text: SHORT[key][0], memory: true };
 
@@ -1365,11 +1483,9 @@
     sent.toks.forEach((t, k) => { t._mid = k > 0 && t.cap; });
     CTX = sentenceContext(sent.toks);
     const { toks, segs } = segment(sent);
-    const pieces = [];
-    let prevSubj = null;
     const parsed = segs.map((s) => {
       const r = parseClauseRange(toks, s.a, s.b, { sentQ: sent.q });
-      return { seg: s, clause: r ? r.clause : null, toks: toks.slice(s.a, s.b) };
+      return { seg: s, clause: r ? r.clause : null, toks: toks.slice(s.a, s.b), rest: r && r.j < s.b ? toks.slice(r.j, s.b) : [] };
     });
     // reorder: subordinate clauses come first in Apatani
     const order = [];
@@ -1386,10 +1502,16 @@
       order.push({ p, role: link && link.co ? link.co : null, shared: link && link.shared });
     });
 
+    return assemble(order, sent);
+  }
+
+  /** Clauses in Apatani order -> words and text. order: [{ p: { clause, toks, rest }, role, shared }] */
+  function assemble(order, sent) {
+    let prevSubj = null;
     const words = [];
     order.forEach((o, k) => {
       const cl = o.p.clause;
-      if (!cl) { o.p.toks.forEach((t) => words.push(unknown(t.n))); return; }
+      if (!cl) { words.push(...wordByWord(o.p.toks)); return; }
       let sharedSubj = false;
       if (o.shared && !cl.subj && prevSubj) { cl.subj = prevSubj; cl.type = cl.type === "imp" ? "stmt" : cl.type; sharedSubj = true; }
       if (sent.q && k === order.length - 1 && cl.type === "stmt" && !cl.wh) cl.type = "q";
@@ -1399,17 +1521,19 @@
       const ctx = { noSubj: sharedSubj };
       // non-final clause linked to the next one
       const nextRole = order[k + 1] && order[k + 1].role;
-      if (!isLast && ["if", "when", "while", "after", "although", "unless", "until"].includes(role)) { ctx.linker = role === "unless" ? "if" : role; if (role === "unless") cl.vg.neg = !cl.vg.neg; }
+      if (!isLast && ["if", "when", "while", "after", "although", "unless", "until", "before"].includes(role)) { ctx.linker = role === "unless" ? "if" : role; if (role === "unless") cl.vg.neg = !cl.vg.neg; }
+      if (o.person) ctx.forcePerson = o.person;
       if (!isLast && nextRole === "and" && order[k + 1].shared) ctx.linker = "and";
       let body = genClauseBody(cl, ctx);
+      if (o.p.rest && o.p.rest.length) body.splice(Math.max(0, body.length - 1), 0, ...wordByWord(o.p.rest));
       if (cl.type === "q" && !cl.wh && !body.some((w) => w.role === "q") && isLast) body.push(W("ha", "?", "grammar", "q", "ha: yes/no question particle"));
       if (!isLast) {
         if (role === "if" || role === "unless") body.push(W(FW.if.form, "if", "grammar", "conj", "koda ends the 'if' clause (DAL: Tapu atii koda, …)"));
         if (role === "when" || role === "while") body.push(W("ho", "when/while", "grammar", "conj", "-fi ho 'while; when' (DAL -lyi ho)"));
         if (role === "although") body.push(W(FW.although.form, "although", "grammar", "conj"));
         if (role === "because") body.push(W(",", "", "grammar", "punct"), W(FW.therefore.form, "(and) so", "grammar", "conj", "Cause first, then hoopa 'so' (DAL: …, hiika hopa …)"));
-        if (role === "until") body.push(W(G.postpositions.till.form, "until", "grammar", "conj"));
-        if (role === "before") body.push(W("⟨before⟩", "before", "unknown", "conj", "No attested 'before' clause linker in our sources"));
+        if (role === "after") body.push(W("lala", "after", "DAL", "conj", "-la lala 'after …ing' (DAL: Tarw mi nula lala dazi ho apito 'Dry the shirt under the sun after washing')"));
+        if (role === "before" && body.length) { const b = body[body.length - 1]; b.note = (b.note ? b.note + " · " : "") + "-marañpa 'before …' (DAL: Dazi akumarañpa akusa 'Let us return before the sun sets')"; }
       }
       if (k > 0) {
         const lead = order[k].role;
@@ -1440,14 +1564,14 @@
     return cap(s);
   }
 
-  function translate(text) {
+  function translate(text, opts) {
     const result = { input: text, direction: "en-ap", sentences: [], words: [], text: "", notes: [], coverage: 1, unknown: [], approx: [] };
     if (!text || !text.trim()) return result;
     if (!root.nlp) { result.notes.push("English parser (compromise.js) not loaded."); return result; }
     const sents = tokenize(text.trim());
     sents.forEach((s) => {
       if (!s.toks.length) return;
-      const r = translateSentence(s);
+      const r = translateSentence(s, opts);
       result.sentences.push({ en: s.text.trim(), ap: r.text, words: r.words, memory: r.memory });
       result.words.push(...r.words);
     });
@@ -1468,5 +1592,10 @@
     return result;
   }
 
-  root.ApataniEn2Ap = { translate, tokenize, segment, parseClauseRange, inflect, attach, resetMemory, _debug: { parseNP, parseVG } };
+  root.ApataniEn2Ap = { translate, tokenize, segment, parseClauseRange, inflect, attach, resetMemory, _debug: { parseNP, parseVG },
+    // the generator, for other source languages (js/core/hi2ap.js)
+    core: {
+      W, assemble, genNP, genTime, genPP, makeNP, hindiWord, lexNoun0, lexVerb0, lexAdj0, lexAdv0, nounFromVerb, approx, isX, carry, wordByWord, cap, memory, norm,
+      setHindi: (h) => { HI = h; }, withContext: (words, fn) => { const saved = CTX; CTX = XC() ? XC().enContext(words) : null; try { return fn(); } finally { CTX = saved; } }, context: () => CTX
+    } };
 })(typeof window !== "undefined" ? window : globalThis);

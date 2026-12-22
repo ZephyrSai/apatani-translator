@@ -33,8 +33,33 @@
   }
   const otherLang = () => LANGS.get(prefs.otherLang) || LANGS.get("en");
   const srcIsAp = () => !prefs.toApatani;
+
+  // ---------- Hindi: its own engines, loaded when Hindi is first used ----------
+  const HL = window.ApataniHindiLoad;
+  const isDeva = (s) => /[\u0900-\u097F]/.test(String(s || ""));
+  const wantsHindi = () => prefs.otherLang === "hi" || UI.lang() === "hi";
+  /** The Hindi meaning of a dictionary entry, once the Hindi words are loaded. */
+  function hiMeaning(e) {
+    if (!HL.ready() || !e) return "";
+    const m = window.ApataniAp2Hi.meaning(e);
+    return m ? m.all.join(", ") : "";
+  }
+  const senseHi = (c) => hiMeaning((L.ap(c.a) || []).find((e) => e.e === (c.e || c.sense)) || (c.entry && c.entry.e ? c.entry : null));
+  function resetMemories() {
+    ["ApataniEn2Ap", "ApataniAp2En", "ApataniHi2Ap", "ApataniAp2Hi"].forEach((n) => window[n] && window[n].resetMemory && window[n].resetMemory());
+  }
+  /** The engines' notes: English sentences, or { id, words } from the Hindi engines. */
+  const NOTE = {
+    approx: "Nearest dictionary word used (marked ≈) for: {w}.",
+    inferred: "Some words were built by rule from dictionary words and are not listed as they stand.",
+    nearest: "Not in the dictionaries, read as the nearest spelling (marked ≈): {w}. Check the spelling.",
+    unknown: "Not recognised: {w}. Shown as they are, in ⟨brackets⟩.",
+    asHindi: "This was read as Hindi and translated into Apatani.",
+    asEnglish: "This was read as English. For Hindi, type in Devanagari letters (हिंदी)."
+  };
+  const noteText = (n) => (typeof n === "string" ? n : t(NOTE[n.id] || n.id, { w: (n.words || []).map((w) => "“" + w + "”").join(", ") }));
   const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
-  const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", approx: "nearest word (≈)", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
+  const SRC_LABEL = { TA: "Tanw Aguñ dictionary", DAL: "Dictionary of the Apatani Language (2009)", grammar: "grammar", inferred: "built by rule (not attested)", unknown: "not found", approx: "nearest word (≈)", hindi: "no Apatani word found: the Hindi word is kept", memory: "translation memory", name: "name", loan: "loanword", number: "number" };
 
   // the older sources (STEDT, Abraham 1987, Tanilogy) from window.APATANI_EXTRA: full and short labels
   const extraSrc = (src) => (window.APATANI_EXTRA || []).find((s) => s.id === src);
@@ -80,7 +105,7 @@
 
   const EXAMPLES = {
     en: ["How are you?", "I eat rice today.", "I will go to Ziro tomorrow.", "Where do you live?", "The children are playing in the field.", "If it rains, we will stay at home.", "The woman who sells vegetables is my aunt.", "Please give me some water."],
-    hi: ["आप कैसे हैं?", "मैं आज चावल खाता हूँ।", "कल मैं ज़ीरो जाऊँगा।", "तुम्हारा नाम क्या है?", "बच्चे खेत में खेल रहे हैं।"],
+    hi: ["आप कैसे हैं?", "कल मैं ज़ीरो जाऊँगा।", "तुम कहाँ रहते हो?", "बच्चे खेत में खेल रहे हैं।", "अगर बारिश होगी तो हम घर पर रहेंगे।", "मेरी माँ खाना बना रही है।", "मुझे थोड़ा पानी दो।", "मोबाइल चार्ज कर दो।"],
     apt: ["No aya swdo lo?", "Qo swlo apiñ dwdu.", "Mò lemba ho dùudo.", "Nwka armyañ nw la?", "Molu apiñ dwnañdo.", "Mòkw oho milo hiñe dùu.", "Ude ho áamì zima."]
   };
 
@@ -88,13 +113,14 @@
     const lang = otherLang();
     $("lang-left").innerHTML = prefs.toApatani ? langSelect() : apPill();
     $("lang-right").innerHTML = prefs.toApatani ? apPill() : langSelect();
-    $("lang-select").addEventListener("change", (e) => { prefs = S.savePrefs({ otherLang: e.target.value }); renderLangBar(); });
+    $("lang-select").addEventListener("change", (e) => { prefs = S.savePrefs({ otherLang: e.target.value }); renderLangBar(); if (srcIsAp() && $("src-input").value.trim()) translate(); });
+    if (wantsHindi() && !HL.ready()) HL.load().then(() => { renderPhrasebook(); if (!$("tab-dictionary").hidden) renderDictionary(true); }).catch(() => { /* asked for again on Translate */ });
     const input = $("src-input");
     $("src-pill").textContent = srcIsAp() ? t("Apatani") : langName(lang);
     $("out-pill").textContent = srcIsAp() ? langName(lang) : t("Apatani (Tanw Aguñ)");
-    $("src-hint").textContent = srcIsAp() ? t("ALDC or everyday spelling") : (lang.code === "en" ? t("Words, questions or whole sentences") : t("Translated to English first, then to Apatani"));
+    $("src-hint").textContent = srcIsAp() ? t("ALDC or everyday spelling") : (lang.direct ? t("Words, questions or whole sentences") : t("Translated to English first, then to Apatani"));
     input.setAttribute("dir", !srcIsAp() && lang.dir === "rtl" ? "rtl" : "ltr");
-    input.placeholder = srcIsAp() ? t("Type Apatani, e.g. No aya swdo lo?") : (lang.code === "en" ? t("Type English, e.g. I will go to Ziro tomorrow.") : t("Type {lang}…", { lang: langName(lang) }));
+    input.placeholder = srcIsAp() ? t("Type Apatani, e.g. No aya swdo lo?") : (lang.code === "en" ? t("Type English, e.g. I will go to Ziro tomorrow.") : lang.code === "hi" ? t("Type Hindi, e.g. कल मैं ज़ीरो जाऊँगा।") : t("Type {lang}…", { lang: langName(lang) }));
     const ex = srcIsAp() ? EXAMPLES.apt : (EXAMPLES[lang.code] || (lang.code === "en" ? EXAMPLES.en : []));
     $("example-chips").innerHTML = ex.length ? `<span class="chips-label">${t("Try:")}</span>` + ex.map((x) => `<button type="button" class="chip" data-example="${esc(x)}">${esc(srcIsAp() ? apSpell(x) : x)}</button>`).join("") : "";
     $("ai-badge").hidden = !window.ApataniAI.isEnabled();
@@ -133,38 +159,49 @@
     const text = $("src-input").value.trim();
     if (!text || busy) return;
     window.ApataniVoice.stop(); window.ApataniSpeech.stopSpeaking(); setSpeaking(false);
+    // Hindi typed while the page is set to read Apatani or English: translate it from Hindi
+    let turned = false;
+    if (isDeva(text) && !/[a-z]/i.test(text) && (srcIsAp() || prefs.otherLang === "en")) {
+      prefs = S.savePrefs({ toApatani: true, otherLang: ["mr", "ne"].includes(prefs.otherLang) ? prefs.otherLang : "hi" });
+      turned = prefs.otherLang === "hi"; renderLangBar();
+    }
     const lang = otherLang();
     const ai = window.ApataniAI.isEnabled();
     setBusy(true);
-    const notes = [];
+    const notes = turned ? [{ id: "asHindi" }] : [];
+    const hindi = lang.code === "hi";
     try {
+      if (hindi && !HL.ready()) { setBusy(true, t("Loading the Hindi words…")); await HL.load(); setBusy(true); }
       if (prefs.toApatani) {
-        let english = text, pivot = null;
-        if (lang.code !== "en") {
+        // Hindi typed in Devanagari goes straight to Apatani; English typed by mistake is read as English
+        const direct = hindi && isDeva(text);
+        if (hindi && !direct) notes.push({ id: "asEnglish" });
+        let english = direct ? null : text, pivot = null;
+        if (!lang.direct) {
           try { pivot = await window.ApataniPivot.translate(text, lang.code, "en", { onProgress: progressMsg }); english = pivot.text; notes.push(pivot.note); }
           catch (e) { if (!ai) throw e; english = null; notes.push(e.message); }
           setBusy(true);
         }
-        const rule = english ? window.ApataniEn2Ap.translate(english) : null;
+        const rule = direct ? window.ApataniHi2Ap.translate(text) : english ? window.ApataniEn2Ap.translate(english) : null;
         let aiRes = null, aiErr = null;
         if (ai) {
           setBusy(true, t("Asking Claude…"));
-          try { aiRes = await window.ApataniAI.translate({ direction: "en2ap", text, sourceLang: lang.code, pivotEnglish: english, draft: rule }); }
+          try { aiRes = await window.ApataniAI.translate({ direction: "en2ap", text, sourceLang: direct || !hindi ? lang.code : "en", pivotEnglish: english, draft: rule }); }
           catch (e) { aiErr = e.message; }
         }
         last = { toApatani: true, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes,
           ap: aiRes ? aiRes.translation : (rule ? rule.text : ""), engine: aiRes ? "AI" : "Dictionary engine" };
       } else {
-        const rule = window.ApataniAp2En.translate(text);
+        const rule = hindi ? window.ApataniAp2Hi.translate(text) : window.ApataniAp2En.translate(text);
         let aiRes = null, aiErr = null;
         if (ai) {
           setBusy(true, t("Asking Claude…"));
-          try { aiRes = await window.ApataniAI.translate({ direction: "ap2en", text, draft: rule }); }
+          try { aiRes = await window.ApataniAI.translate({ direction: "ap2en", text, targetLang: hindi ? "hi" : "en", draft: rule }); }
           catch (e) { aiErr = e.message; }
         }
-        const english = aiRes ? aiRes.translation : rule.text;
-        let out = english, pivot = null;
-        if (lang.code !== "en") {
+        let out = aiRes ? aiRes.translation : rule.text, pivot = null;
+        const english = hindi ? null : out;
+        if (!lang.direct) {
           setBusy(true, t("Translating to {lang}…", { lang: langName(lang) }));
           try { pivot = await window.ApataniPivot.translate(english, "en", lang.code, { onProgress: progressMsg }); out = pivot.text; notes.push(pivot.note); }
           catch (e) { notes.push(e.message); out = null; }
@@ -190,8 +227,8 @@
     return (String(ap).match(/[^\s.,!?;:"“”()]+|[.,!?;:]+|\s+/g) || []).map((t) => {
       if (/^\s+$/.test(t)) return " ";
       if (/^[.,!?;:]+$/.test(t)) return esc(t);
-      const unk = /^⟨.*⟩$/.test(t);
-      return `<span class="w${unk ? " w-unk" : ""}" data-wi="${wi++}">${esc(unk ? t : apSpell(t))}</span>`;
+      const unk = /^⟨.*⟩$/.test(t), hi = isDeva(t);
+      return `<span class="w${unk ? " w-unk" : hi ? " w-hi" : ""}"${hi ? ' lang="hi"' : ""} data-wi="${wi++}">${esc(unk || hi ? t : apSpell(t))}</span>`;
     }).join("");
   }
 
@@ -200,17 +237,22 @@
     return n ? t(" · {n} by nearest word (≈)", { n }) : "";
   }
 
+  /** The non-Apatani side of a translation, as saved with it: the text itself, Hindi, or the English in between. */
+  const meaningOf = (r) => (r.toApatani ? r.src : r.english || r.out);
+
   function renderOutput(r) {
     const lang = LANGS.get(r.lang);
     let html = "";
     if (r.toApatani) {
       html += `<div class="out-main">${apSentenceHTML(r.ap)}</div>`;
       if (prefs.orthography === "both" && everyday(r.ap) !== r.ap) html += `<div class="out-alt">${esc(everyday(r.ap))}</div>`;
-      if (r.lang !== "en" && r.english) html += `<div class="out-pivot"><span>${t("Via English")}</span> ${esc(r.english)}</div>`;
+      const kept = [...new Set((String(r.ap).match(/[\u0900-\u097F]+/g) || []))];
+      if (kept.length) html += `<div class="out-kept">${t("Hindi words kept, because no Apatani word was found: {w}", { w: kept.map((w) => `<b lang="hi">${esc(w)}</b>`).join(", ") })}</div>`;
+      if (!(lang && lang.direct) && r.english) html += `<div class="out-pivot"><span>${t("Via English")}</span> ${esc(r.english)}</div>`;
       if (r.rule && !r.ai) html += `<div class="out-meta">${t("{pct} of words found in the dictionaries", { pct: fmtPct(r.rule.coverage) })}${approxNote(r.rule)}</div>`;
     } else {
       html += `<div class="out-main"${lang && lang.dir === "rtl" && !r.outIsEnglish ? ' dir="rtl"' : ""}>${esc(r.out)}</div>`;
-      if (r.lang !== "en") html += `<div class="out-pivot"><span>${t("English")}</span> ${esc(r.english)}</div>`;
+      if (r.english && r.lang !== "en") html += `<div class="out-pivot"><span>${t("English")}</span> ${esc(r.english)}</div>`;
       const gl = (r.rule.sentences || []).map((s) => s.gloss).filter(Boolean).join("  ·  ");
       if (gl) html += `<div class="out-gloss"><span>${t("Literally")}</span> ${esc(gl)}</div>`;
       html += `<div class="out-meta">${t("{pct} of Apatani words recognised", { pct: fmtPct(r.rule.coverage) })}${approxNote(r.rule)}</div>`;
@@ -221,7 +263,7 @@
     badge.textContent = t(r.ai ? "AI · checked against dictionary" : (r.rule && r.rule.sentences && r.rule.sentences.every((s) => s.memory) ? "From the dictionaries' examples" : "Dictionary engine"));
     ["speak-btn", "copy-btn", "fav-btn"].forEach((id) => ($(id).disabled = false));
     $("wav-btn").disabled = !r.toApatani;
-    $("fav-btn").textContent = S.isFavorite(r.ap, r.toApatani ? r.src : r.english) ? "★" : "☆";
+    $("fav-btn").textContent = S.isFavorite(r.ap, meaningOf(r)) ? "★" : "☆";
     updateVoiceNote();
     renderAI(r);
     renderGloss(r);
@@ -256,9 +298,11 @@
       const many = w.choices && w.choices.length > 1;
       return many ? `<span class="gwrap">${chip}<button type="button" class="g-more" data-more="${i}" aria-haspopup="true" aria-label="${esc(t("Other meanings of {w}", { w: w.ap }))}" title="${esc(t("Other meanings"))}">▾</button></span>` : chip;
     }).join("");
-    const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])];
-    $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
-    $("correct-en").value = r.toApatani ? (r.english || r.src) : r.english;
+    const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])].filter((n) => n.id !== "kept"); // shown under the translation
+    $("notes").innerHTML = notes.map((n) => `<li>${esc(noteText(n))}</li>`).join("");
+    const hindi = r.lang === "hi" && (r.toApatani ? isDeva(r.src) : true);
+    $("correct-en").placeholder = $("correct-en").ariaLabel = t(hindi ? "Hindi" : "English");
+    $("correct-en").value = r.toApatani ? (r.english || r.src) : (r.english || r.out);
     $("correct-ap").value = r.toApatani ? r.ap : r.src;
   }
   $("gloss-chips").addEventListener("click", (e) => {
@@ -279,13 +323,14 @@
     const w = glossWords[i];
     if (!w || !w.choices) return;
     const X = window.ApataniContext;
-    const en = glossDir === "en";
+    const en = glossDir === "en", hindi = last && last.lang === "hi" && HL.ready();
+    const mean = (c) => hindi && (en ? senseHi(c) : c.gloss) || (en ? c.sense : c.gloss);
     const cur = en ? w.choices[0] : w.choices.find((c) => w.entry && c.a === w.entry.a && c.e === w.entry.e) || w.choices[0];
     senseMenu.innerHTML = `
-      <p class="sm-head">${en ? esc(t("Apatani words for “{w}”", { w: w.lemma || w.en })) : t("Meanings of <b>{w}</b>", { w: esc(apSpell(w.ap)) })}</p>
+      <p class="sm-head">${en ? esc(t("Apatani words for “{w}”", { w: hindi ? w.en : w.lemma || w.en })) : t("Meanings of <b>{w}</b>", { w: esc(apSpell(w.ap)) })}</p>
       ${w.ctx ? `<p class="sm-why">${esc(t("Chosen because: {why}", { why: w.ctx }))}</p>` : ""}
       ${w.choices.map((c, k) => `<button type="button" class="sm-opt${c === cur ? " current" : ""}" data-k="${k}" role="menuitem">
-        <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(en ? c.sense : c.gloss)}</span>${c.src === "DAL" || /^x-/.test(c.src || "") ? `<span class="sm-src">${esc(srcShort(c.src))}</span>` : ""}</button>`).join("")}
+        <span class="sm-ap">${esc(apSpell(c.a))}</span><span class="sm-en">${esc(mean(c))}</span>${c.src === "DAL" || /^x-/.test(c.src || "") ? `<span class="sm-src">${esc(srcShort(c.src))}</span>` : ""}</button>`).join("")}
       <p class="sm-foot">${t("Your pick is remembered with the other words in this sentence.")}</p>`;
     const rct = btn.getBoundingClientRect();
     senseMenu.hidden = false;
@@ -298,11 +343,11 @@
       const c = w.choices[+o.dataset.k];
       const others = glossWords.filter((x) => x !== w);
       const ctxWords = en
-        ? X.words(others.map((x) => x.en || "").join(" "))
+        ? X.words(others.map((x) => (hindi ? x.lemma : x.en) || "").join(" "))
         : X.words(others.map((x) => x.en || "").join(" ")).concat(others.map((x) => x.key).filter(Boolean));
       X.remember(glossDir, en ? X.stem(w.lemma || w.en) : w.key, { a: c.a, e: c.e }, ctxWords);
       closeSenseMenu();
-      toast(t("Using “{a}” = {m}. Remembered for sentences like this.", { a: apSpell(c.a), m: en ? c.sense : c.gloss }));
+      toast(t("Using “{a}” = {m}. Remembered for sentences like this.", { a: apSpell(c.a), m: mean(c) }));
       translate();
     };
     const first = senseMenu.querySelector(".sm-opt"); if (first) first.focus();
@@ -313,8 +358,7 @@
   $("correct-form").addEventListener("submit", (e) => {
     e.preventDefault();
     S.addCorrection($("correct-en").value, $("correct-ap").value);
-    window.ApataniEn2Ap.resetMemory && window.ApataniEn2Ap.resetMemory();
-    window.ApataniAp2En.resetMemory && window.ApataniAp2En.resetMemory();
+    resetMemories();
     toast(t("Correction saved. It will be used next time."));
     renderSaved();
   });
@@ -327,7 +371,7 @@
   });
   $("fav-btn").addEventListener("click", () => {
     if (!last) return;
-    const on = S.toggleFavorite({ ap: last.ap, en: last.toApatani ? last.src : last.english });
+    const on = S.toggleFavorite({ ap: last.ap, en: meaningOf(last) });
     $("fav-btn").textContent = on ? "★" : "☆";
     toast(on ? t("Saved") : t("Removed from saved"));
     renderSaved();
@@ -343,11 +387,11 @@
     if (!last) { n.textContent = ""; return; }
     if (last.toApatani) {
       const c = window.ApataniVoice.coverage(last.ap);
-      n.textContent = t("Native speaker: {r} of {w} words recorded whole", { r: c.recorded, w: c.words }) + (c.joined ? t(", {n} joined from parts", { n: c.joined }) : "") + (c.synthetic ? t(", {n} synthetic", { n: c.synthetic }) : "");
+      n.textContent = t("Native speaker: {r} of {w} words recorded whole", { r: c.recorded, w: c.words }) + (c.joined ? t(", {n} joined from parts", { n: c.joined }) : "") + (c.synthetic ? t(", {n} synthetic", { n: c.synthetic }) : "") + (c.hindi ? t(", {n} in Hindi", { n: c.hindi }) : "");
     } else {
       const lang = LANGS.get(last.outIsEnglish ? "en" : last.lang);
-      const v = await window.ApataniSpeech.voiceFor(lang.bcp);
-      n.textContent = v ? t("Voice: {name}", { name: v.name }) : t("No {lang} voice on this device", { lang: langName(lang) });
+      const shown = last, v = await window.ApataniSpeech.voiceFor(lang.bcp);
+      if (last === shown) n.textContent = v ? t("Voice: {name}", { name: v.name }) : t("No {lang} voice on this device", { lang: langName(lang) });
     }
   }
 
@@ -376,6 +420,7 @@
     try {
       const blob = await window.ApataniVoice.exportWav(last.ap, { rate: prefs.rate });
       if (!blob) return;
+      if (isDeva(last.ap)) toast(t("The file has the Apatani words only. The Hindi words are read by this device's Hindi voice, which cannot be saved."), 5000);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = everyday(last.ap).replace(/[^\w\s-]/g, "").trim().slice(0, 40).replace(/\s+/g, "_") + ".wav";
@@ -421,6 +466,11 @@
   }
 
   function renderPickList(r) {
+    if (prefs.otherLang === "hi" && HL.ready()) {
+      const hi = (ap) => { try { return window.ApataniAp2Hi.translate(ap).text; } catch (e) { return ""; } };
+      r.sentences.forEach((s) => { s.en = hi(s.ap) || s.en; });
+      r.words.forEach((w) => { w.en = hiMeaning((L.ap(w.a) || [])[0]) || w.en; });
+    }
     if (!r.words.length && !r.sentences.length) { micPanel.innerHTML = `<p class="fine">${t("Nothing was heard. Try again closer to the microphone.")}</p>`; return; }
     const item = (kind, ap, en, au, i) => `<li><button type="button" class="pick" data-kind="${kind}" data-i="${i}">${esc(apSpell(ap))}</button><span class="pick-en">${esc(en || "")}</span>${au ? `<button type="button" class="icon-btn sm" data-au="${esc(au)}" title="${esc(t("Hear the recording"))}">▶</button>` : ""}</li>`;
     micPanel.innerHTML = `<div class="pick-head"><span>${t("Heard:")} <code>${esc(r.heard)}</code></span><button type="button" class="text-btn" id="mic-close">${t("Close")}</button></div>
@@ -484,6 +534,12 @@
     const q = $("dict-search").value.trim();
     const src = $("dict-src").value, audioOnly = $("dict-audio").checked;
     let list;
+    if (isDeva(q)) {
+      // Hindi search: whole words first, then the rest
+      const ql = q.replace(/[।?!.,]/g, "").trim(), all = L.entries.map((e) => [e, hiMeaning(e)]).filter(([, h]) => h.includes(ql));
+      const rank = (h) => (h.split(", ").indexOf(ql) + 1 || (h.split(/[ ,]+/).includes(ql) ? 20 : 40));
+      return all.sort((a, b) => rank(a[1]) - rank(b[1]) || (b[0].f || 0) - (a[0].f || 0)).map(([e]) => e).filter((e) => (src === "all" || e.src === src || (src === "x" && e.extra)) && (!audioOnly || e.au));
+    }
     // no search: Tanw Aguñ by frequency, or the whole of the chosen source
     if (!q) list = src === "all" || src === "TA" ? L.entries.filter((e) => e.src === "TA").slice().sort((a, b) => (b.f || 0) - (a.f || 0))
       : L.entries.filter((e) => (src === "x" ? e.extra : e.src === src));
@@ -501,6 +557,12 @@
     return list.filter((e) => (src === "all" || e.src === src || (src === "x" && e.extra)) && (!audioOnly || e.au));
   }
   function renderDictionary(reset) {
+    if (reset && isDeva($("dict-search").value) && !HL.ready()) {
+      $("dict-results-count").textContent = t("Loading the Hindi words…");
+      HL.load().then(() => renderDictionary(true)).catch((e) => { $("dict-results-count").textContent = e.message; });
+      return;
+    }
+    const showHi = HL.ready() && (wantsHindi() || isDeva($("dict-search").value));
     if (reset) { dictResults = dictSearch(); dictShown = 0; $("dict-grid").innerHTML = ""; }
     const next = dictResults.slice(dictShown, dictShown + PAGE);
     dictShown += next.length;
@@ -509,7 +571,7 @@
       return `<article class="dict-card">
         <div class="dict-head"><div>${apHTML(e.a, "dict-word")}</div>${e.au ? `<button type="button" class="icon-btn sm" data-au="${esc(e.au)}" title="Hear a native speaker">▶</button>` : ""}</div>
         <div class="dict-sub">${e.ipa ? `<span class="ipa">/${esc(e.ipa)}/</span>` : ""}<span class="pos">${esc(e.p || "")}</span><span class="src-tag src-${esc(e.src)}"${e.extra ? ` title="${esc(e.extra.label)}"` : ""}>${esc(srcShort(e.src))}</span></div>
-        <p class="dict-gloss">${esc(e.e)}</p>
+        ${showHi && hiMeaning(e) ? `<p class="dict-gloss" lang="hi">${esc(hiMeaning(e))}</p><p class="fine">${esc(e.e)}</p>` : `<p class="dict-gloss">${esc(e.e)}</p>`}
         ${ex.slice(0, 2).map(([a, en]) => `<p class="dict-ex">${esc(apSpell(a))}<br /><span>${esc(en)}</span></p>`).join("")}
       </article>`;
     }).join(""));
@@ -524,11 +586,16 @@
   $("dict-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-au]"); if (b) window.ApataniVoice.playClip(b.dataset.au).catch((err) => toast(err.message)); });
 
   // ---------- phrasebook & grammar ----------
+  function phraseHindi(p) {
+    if (!HL.ready() || !wantsHindi()) return "";
+    const r = window.ApataniAp2Hi.translate(p.aldc);
+    return r.sentences.length && r.sentences.every((s) => s.memory) ? r.text : "";
+  }
   function renderPhrasebook() {
     const cats = [...new Set((G.phrasebook || []).map((p) => p.category))];
     $("phrasebook-list").innerHTML = cats.map((c) => `<h3>${esc(c)}</h3>` + G.phrasebook.filter((p) => p.category === c).map((p, i) =>
       `<div class="phrase-row"><button type="button" class="icon-btn sm" data-say="${esc(p.aldc)}" title="Listen">▶</button>
-        <div><div>${apHTML(p.aldc, "phrase-ap")}</div><div class="phrase-en">${esc(p.en)}</div>${p.note ? `<div class="fine">${esc(p.note)}</div>` : ""}</div>
+        <div><div>${apHTML(p.aldc, "phrase-ap")}</div>${phraseHindi(p) ? `<div class="phrase-en" lang="hi">${esc(phraseHindi(p))}</div>` : ""}<div class="phrase-en">${esc(p.en)}</div>${p.note ? `<div class="fine">${esc(p.note)}</div>` : ""}</div>
         <button type="button" class="text-btn" data-use="${esc(p.aldc)}">Translate</button></div>`).join("")).join("");
   }
   $("phrasebook-list").addEventListener("click", (e) => {
@@ -577,7 +644,7 @@
     if (t.dataset.say) { window.ApataniVoice.speak(t.dataset.say, { rate: prefs.rate }).catch((err) => toast(err.message)); return; }
     if (t.dataset.delFav) { S.deleteFavorite(t.dataset.delFav); renderSaved(); return; }
     if (t.dataset.delHist) { S.deleteHistory(t.dataset.delHist); renderSaved(); return; }
-    if (t.dataset.delCor) { S.deleteCorrection(t.dataset.delCor); window.ApataniEn2Ap.resetMemory && window.ApataniEn2Ap.resetMemory(); window.ApataniAp2En.resetMemory && window.ApataniAp2En.resetMemory(); renderSaved(); return; }
+    if (t.dataset.delCor) { S.deleteCorrection(t.dataset.delCor); resetMemories(); renderSaved(); return; }
     const ld = t.closest("[data-load]");
     if (ld) {
       const h = S.getHistory().find((x) => x.id === ld.dataset.load);
@@ -636,14 +703,14 @@
     const SP = window.ApataniSpeech;
     const rows = await Promise.all(LANGS.list.map(async (l) => {
       const v = await SP.voiceFor(l.bcp);
-      const a = l.code === "en" ? null : await window.ApataniPivot.availability(l.code);
-      const tr = l.code === "en" ? "direct" : [a.chrome === "available" ? "browser (ready)" : /downloadable|downloading/.test(a.chrome) ? "browser (pack download)" : null,
+      const a = l.direct ? null : await window.ApataniPivot.availability(l.code);
+      const tr = l.direct ? "direct, on this device" : [a.chrome === "available" ? "browser (ready)" : /downloadable|downloading/.test(a.chrome) ? "browser (pack download)" : null,
         a.opus !== "no" ? "offline model" + (a.opus === "basic" ? " (basic)" : a.opus === "into English only" ? " (into English only)" : "") : null, a.ai ? "AI mode" : null].filter(Boolean).join(", ") || "—";
       const stt = SP.sttSupported() ? "browser" : (l.whisper ? "Whisper (offline)" : "—");
       return `<tr><th>${esc(l.name)}</th><td>${esc(tr)}</td><td>${v ? esc(v.name) : "—"}</td><td>${esc(stt)}</td></tr>`;
     }));
     const ap = `<tr class="hl"><th>Apatani</th><td>dictionary engine${window.ApataniAI.isEnabled() ? " + AI mode" : ""}</td><td>native-speaker recordings</td><td>phone recogniser (offline, pick from suggestions)</td></tr>`;
-    t.innerHTML = `<thead><tr><th>Language</th><th>Translation with English</th><th>Voice on this device</th><th>Speech input</th></tr></thead><tbody>${ap}${rows.join("")}</tbody>`;
+    t.innerHTML = `<thead><tr><th>Language</th><th>Translation with Apatani</th><th>Voice on this device</th><th>Speech input</th></tr></thead><tbody>${ap}${rows.join("")}</tbody>`;
   });
 
   function renderSources() {
@@ -655,10 +722,11 @@
       <p><b>Dictionary of the Apatani Language</b> — Apatani Language Project, compiled by Pascal Bouchery with Apatani contributors (2009), ${st.dal.toLocaleString()} entries and ${((window.APATANI_DAL && window.APATANI_DAL.examples) || []).length.toLocaleString()} example sentences. Its notice allows private and educational, non-commercial use; this site is non-commercial.</p>
       <p><b>Older sources</b>, used with the permission of their rights holders, and only when the two dictionaries above have no word (marked with a dotted pink line): <b>STEDT</b>, the Sino-Tibetan Etymological Dictionary and Thesaurus (James A. Matisoff, University of California, Berkeley), whose Apatani records are Sun's (1993) transcription of Abraham (1985) and Simon (1972), ${xCount("x-STEDT")} words; <b>P. T. Abraham (1987)</b>, <i>Apatani–English–Hindi Dictionary</i>, Central Institute of Indian Languages, Mysore, ${xCount("x-ABR87")} words read from a scan; <b>P. T. Abraham (1985)</b>, <i>Apatani Grammar</i>, CIIL, ${((window.APATANI_EXTRA_EXAMPLES) || []).filter((x) => x.src === "x-ABR85").length.toLocaleString()} example sentences read from a scan; and the <b>Tanilogy</b> language dataset on GitHub (Hari dialect), ${xCount("x-TNL")} words and ${((window.APATANI_EXTRA_EXAMPLES) || []).filter((x) => x.src === "x-TNL").length.toLocaleString()} example sentences. Their spellings were converted to the ALDC alphabet, and their tone marks were not kept.</p>
       <p><b>Grammar</b> — Mark W. Post &amp; Tage Kanno (2013), “Apatani phonology and lexicon, with a special focus on tone”, <i>Himalayan Linguistics</i> 12(1); the DAL grammar notes; Tanw Aguñ.</p>
+      <p><b>Hindi</b> — the dictionaries give their meanings in English. The Hindi meanings (for about 18,570 entries) and the Hindi versions of the example sentences were written for this project by Claude (Anthropic) from those English meanings, and no speaker has checked them yet. If one is wrong, please save a correction or open an issue.</p>
       <p><b>Nearest words and word classes</b> — WordNet 3.0, Princeton University (2006), for the synonyms and broader words marked ≈ and the word classes used to choose meanings by context (◆). WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.</p>
       <p><b>Help train</b> — translations and recordings sent by speakers belong to them, and are used only as they agreed: for this free tool and for non-commercial educational and research use.</p>
       <p><b>Software</b> — compromise (MIT) for English grammar; @anthropic-ai/sdk (Apache-2.0) for AI mode; transformers.js and ONNX Runtime (Apache-2.0/MIT); Opus-MT models (Helsinki-NLP, CC BY 4.0); Whisper (MIT); the phone recogniser air-air/xlsr-53-espeak-student (Apache-2.0).</p>
-      <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. On 111 example sentences from Abraham's 1985 grammar that it had not seen, about half the words of its Apatani matched his (56%; 11 sentences word for word). Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
+      <p><b>How accurate is it?</b> The dictionary engine finds about 97–99% of the words in everyday English sentences, and its grammar handles questions, negation, tense by person, possession, “if/when/because” clauses and relative clauses. Word order and endings are right for most simple sentences but not all; idioms and complex sentences are often wrong. Apatani → English recognises most attested forms. Compared with what speakers wrote in 107 example sentences of Abraham's 1985 grammar, 55% of the words match from English to Apatani and 55% back, 57% from Hindi and 63% into Hindi. On all 2,466 example sentences the figures are 38%, 39%, 38% and 47%. The word choices were tested on sentences they were not taken from; the grammar rules were written with the sentences in view. A sentence can often be said in more than one way, so a word that does not match is not always wrong. Apatani speech recognition picks the right word first about 44% of the time and within the top five about 73% of the time. Nothing here has yet been reviewed by a panel of fluent speakers: please save corrections, and check anything important with a native speaker.</p>`;
     $("lex-stats").textContent = t("{n} dictionary entries", { n: (st.ta + st.dal + (st.extra || 0)).toLocaleString() });
     $("dict-count-badge").textContent = (st.ta + st.dal + (st.extra || 0)).toLocaleString();
   }
@@ -677,7 +745,7 @@
     if (!busy) setBusy(false);
     setSpeaking(speaking);
     if (last) renderOutput(last); else clearOutput();
-    renderSources();
+    renderSources(); renderPhrasebook();
     if (!$("tab-dictionary").hidden) renderDictionary(true);
   });
 })();

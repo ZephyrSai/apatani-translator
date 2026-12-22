@@ -8,11 +8,14 @@
  *      -pa, -ho, -lo … are all recorded as words); joined with a short crossfade;
  *   3. otherwise the old formant synthesiser (js/tts.js) for that word only, marked "synthetic".
  * Joined speech is intelligible but not natural; prosody across words is not modelled.
+ * Hindi words kept in an Apatani sentence (मोबाइल चार्ज mwto) are read by the device's Hindi voice.
  */
 (function (root) {
   "use strict";
   const DIR = "audio/w/";
   const WORD_GAP = 0.07, COMMA_GAP = 0.18, STOP_GAP = 0.34, FADE = 0.012, MORPH_OVERLAP = 0.015;
+
+  const DEVA = /[\u0900-\u097F]/;
 
   let idx = null;
   function index() {
@@ -55,6 +58,7 @@
     for (const tok of tokens) {
       if (/^[.,!?;:]$/.test(tok)) { out.push({ pause: /[,;:]/.test(tok) ? COMMA_GAP : STOP_GAP }); continue; }
       const word = tok.replace(/[⟨⟩]/g, "");
+      if (DEVA.test(word)) { out.push({ word, wordIndex: wi++, quality: "hindi", parts: [] }); continue; }
       const whole = clipFor(word);
       if (whole) { out.push({ word, wordIndex: wi++, quality: "recorded", parts: [{ text: word, au: whole }] }); continue; }
       let parts = null;
@@ -76,7 +80,7 @@
   function coverage(text) {
     const p = plan(text).filter((x) => x.word);
     const n = (q) => p.filter((x) => x.quality === q).length;
-    return { words: p.length, recorded: n("recorded"), joined: n("joined") + n("partly synthetic"), synthetic: n("synthetic"), plan: p };
+    return { words: p.length, recorded: n("recorded"), joined: n("joined") + n("partly synthetic"), synthetic: n("synthetic"), hindi: n("hindi"), plan: p };
   }
 
   // ---------- audio ----------
@@ -122,7 +126,7 @@
   async function render(text, o) {
     o = o || {};
     const rate = Math.max(0.7, Math.min(1.3, o.rate || 1));
-    const p = plan(text);
+    const p = o.plan || plan(text);
     // fetch everything first
     const pieces = [];
     for (const item of p) {
@@ -170,16 +174,38 @@
   }
 
   let current = null;
-  function stop() { const c = current; current = null; if (c) { try { c.stop(); } catch (e) { /* already stopped */ } } }
+  function stop() { turn = null; halt(); }
+  let started = 0; // stop() while the clips are still loading must stop them too
+  function halt() { started++; const c = current; current = null; if (c) { try { c.stop(); } catch (e) { /* already stopped */ } } }
 
   /** speak(text, { rate, onWord(index), onEnd }) */
   async function speak(text, o) {
     o = o || {};
+    if (!DEVA.test(text)) return play(text, o);
+    // Apatani and Hindi stretches, one after the other
     stop();
-    const c = audioCtx();
+    const run = (turn = {}), runs = [];
+    plan(text).forEach((x) => { const hi = x.quality === "hindi", r = runs[runs.length - 1]; if (r && (r.hi === hi || x.pause != null)) r.items.push(x); else if (x.pause == null) runs.push({ hi, items: [x] }); });
+    for (const r of runs) {
+      if (turn !== run) return null;
+      if (r.hi) {
+        const words = r.items.filter((x) => x.word);
+        o.onWord && o.onWord(words[0].wordIndex);
+        try { await root.ApataniSpeech.speak(words.map((x) => x.word).join(" "), "hi-IN", { rate: o.rate }); } catch (e) { /* no Hindi voice on this device: go on with the rest */ }
+      } else await new Promise((resolve, reject) => { play(text, Object.assign({}, o, { plan: r.items, onEnd: resolve })).then((x) => x || resolve(), reject); });
+    }
+    if (turn !== run) return null;
+    o.onWord && o.onWord(-1); o.onEnd && o.onEnd();
+    return null;
+  }
+
+  let turn = null;
+  async function play(text, o) {
+    halt();
+    const mine = started, c = audioCtx();
     if (c.state === "suspended") await c.resume();
     const r = await render(text, o);
-    if (!r) return null;
+    if (!r || mine !== started) return null;
     const src = c.createBufferSource();
     src.buffer = r.buffer; src.connect(c.destination);
     current = src;

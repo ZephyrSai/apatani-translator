@@ -1,7 +1,7 @@
 /*
  * Optional "AI mode" — uses the person's own Anthropic API key.
  *
- * What it does: the rule-based engines (en2ap.js / ap2en.js) always run first. With AI mode on,
+ * What it does: the rule-based engines (en2ap.js / ap2en.js, and hi2ap.js / ap2hi.js for Hindi) always run first. With AI mode on,
  * their draft, the dictionary entries for every word in the sentence, and the closest example
  * sentences from the dictionaries are sent to Claude, which returns a corrected translation as
  * JSON. Every Apatani word in the answer is then checked against the dictionaries again, and
@@ -16,7 +16,7 @@
 (function (root) {
   "use strict";
 
-  const MODEL = "claude-opus-5-5";
+  const MODEL = "claude-opus-5-6";
   const KEY_STORE = "apatani.ai.key";
   const ON_STORE = "apatani.ai.on";
   const SDK_SRC = "js/vendor/anthropic-sdk.min.js";
@@ -55,16 +55,17 @@
     const G = root.APATANI_GRAMMAR || {};
     const lines = [];
     lines.push(
-      "You translate between Apatani (Tanw Aguñ / Tanii, a Tani language of the Ziro valley, Arunachal Pradesh) and English.",
+      "You translate between Apatani (Tanw Aguñ / Tanii, a Tani language of the Ziro valley, Arunachal Pradesh) and English or Hindi. Each request names the language.",
       "You are given a reference grammar, attested sentence pairs, and — in each request — the dictionary entries for the words in the sentence, a draft made by a rule-based engine, and the closest example sentences from the dictionaries.",
       "",
       "How to work:",
       "- Treat the dictionary entries and attested sentences as ground truth. Prefer a word that appears in them over one you remember.",
       "- The rule-based draft is usually right about word choice and often wrong about word order, suffixes and missing words. Fix it rather than starting over unless it is clearly wrong.",
-      "- If no dictionary word fits a concept, say so in notes and keep the English word inside ⟨angle brackets⟩ in the Apatani. Never invent an Apatani word.",
+      "- If no dictionary word fits a concept, say so in notes. From English, keep the English word inside ⟨angle brackets⟩ in the Apatani. From Hindi, keep the Hindi word in Devanagari without brackets, in its dictionary form (सरकार, मोबाइल; for a verb, its noun part + mw- 'do': चार्ज mwto), because speakers fill gaps with Hindi. Never invent an Apatani word.",
       "- Common English nouns that Apatani speakers already use as loans (school, pen, bus, phone, doctor, hospital, market) may stay as they are.",
       "- Write Apatani in the ALDC Modified Roman Script used by the dictionary (w = ɨ, v = ə, q = ŋ, z = ɲ, f = ʎ, x = kh, c = ch, ñ = final nasal, ' = glottal stop). Also give the everyday community spelling (ii, ng, ny, ly, kh, ch, n).",
-      "- When translating into English, give natural English, and put a literal morpheme gloss in the words list.",
+      "- When translating into English or Hindi, give a natural sentence, and put a literal morpheme gloss in the words list.",
+      "- For Hindi, write plain spoken Hindi in Devanagari as it is used in Arunachal Pradesh, not Sanskritised Hindi. Apatani does not mark gender or respect: use तुम for 'no' unless the sentence calls for आप, and the masculine for a person whose gender is not known.",
       "",
       "Core grammar (Post & Kanno 2013; DAL 2009; Tanw Aguñ):",
       "- Word order is Subject – (Time) – (Place) – (Object) – Verb. Modifiers: genitive before noun; adjective, numeral and demonstrative after the noun (noun + adj + number + 'si').",
@@ -148,12 +149,14 @@
     if (!L || !draft) return out;
     (draft.words || []).forEach((w) => {
       if (direction === "en2ap") {
-        if (w.src === "grammar" || w.src === "loan" || w.src === "name") return;
-        const lemma = (w.lemma || w.en || "").toLowerCase();
+        if (["grammar", "loan", "name", "hindi", "memory"].includes(w.src)) return;
+        const lemma = (w.enLemma || w.lemma || w.en || "").toLowerCase();
         if (!lemma || seen.has(lemma) || STOP.has(lemma)) return;
         seen.add(lemma);
-        const c = (L.en(lemma) || []).slice(0, 4).map((x) => `${x.a} (${x.entry && x.entry.p || "?"}, ${x.src}): ${String(x.sense || "").slice(0, 80)}`);
-        out.push(`${lemma} → ` + (c.length ? c.join(" | ") : "no entry" + (L.suggestEn(lemma, 3).length ? "; near: " + L.suggestEn(lemma, 3).map((s) => s.en + "=" + s.a).join(", ") : "")));
+        let c = (L.en(lemma) || []).slice(0, 4).map((x) => `${x.a} (${x.entry && x.entry.p || "?"}, ${x.src}): ${String(x.sense || "").slice(0, 80)}`);
+        // a Hindi word found through the Hindi meanings: its entries come with the draft
+        if (!c.length && w.hi) c = (w.choices || []).slice(0, 4).map((x) => `${x.a} (${x.src}): ${String(x.e || x.sense || "").slice(0, 80)}`);
+        out.push(`${w.hi && w.en && w.en !== lemma ? w.en + " = " : ""}${lemma} → ` + (c.length ? c.join(" | ") : "no entry" + (L.suggestEn(lemma, 3).length ? "; near: " + L.suggestEn(lemma, 3).map((s) => s.en + "=" + s.a).join(", ") : "")));
       } else {
         const ap = w.ap || w.word;
         if (!ap || seen.has(ap)) return;
@@ -174,7 +177,7 @@
     type: "object",
     properties: {
       translation: { type: "string", description: "The translation. Apatani in ALDC spelling when translating into Apatani." },
-      community_spelling: { type: "string", description: "The Apatani sentence in everyday community spelling (empty when translating into English)." },
+      community_spelling: { type: "string", description: "The Apatani sentence in everyday community spelling (empty when translating from Apatani)." },
       words: {
         type: "array",
         description: "One row per word of the Apatani sentence, in order.",
@@ -183,7 +186,7 @@
           properties: {
             apatani: { type: "string" },
             gloss: { type: "string", description: "Morpheme gloss, e.g. 'eat-PAST.1' or 'house-in'." },
-            english: { type: "string", description: "The English word or phrase it corresponds to." },
+            english: { type: "string", description: "The word or phrase it corresponds to in the other language of this request (English or Hindi)." },
             from_dictionary: { type: "boolean", description: "True if the root appears in the supplied dictionary entries, grammar or examples." }
           },
           required: ["apatani", "gloss", "english", "from_dictionary"],
@@ -197,23 +200,29 @@
     additionalProperties: false
   };
 
+  const NOTE = { kept: "No Apatani word found, Hindi word kept: ", approx: "Nearest dictionary word used for: ", nearest: "Read as the nearest spelling: ", unknown: "Not recognised: ", inferred: "Some words were built by rule" };
+  // English meanings of the draft's words, to look up examples for a Hindi sentence
+  const lemmas = (draft) => ((draft && draft.words) || []).map((w) => w.enLemma || (w.hi && w.choices && w.choices[0] ? String(w.choices[0].e).split(/[;,(]/)[0] : w.lemma)).filter(Boolean).join(" ");
+
   function buildUserMessage(o) {
-    const { direction, text, sourceLang, pivotEnglish, draft } = o;
+    const { direction, text, sourceLang, targetLang, pivotEnglish, draft } = o;
     const parts = [];
-    const into = direction === "en2ap" ? "Apatani" : "English";
-    parts.push(`Translate into ${into}.`);
-    if (sourceLang && sourceLang !== "en" && direction === "en2ap") {
+    const fromHindi = direction === "en2ap" && sourceLang === "hi";
+    const into = direction === "en2ap" ? "Apatani" : targetLang === "hi" ? "Hindi" : "English";
+    parts.push(`Translate ${fromHindi ? "from Hindi " : ""}into ${into}.`);
+    if (sourceLang && sourceLang !== "en" && !fromHindi && direction === "en2ap") {
       parts.push(`Original text (${sourceLang}): ${text}`, `Machine-translated English pivot: ${pivotEnglish || "(none)"}`);
     } else {
       parts.push(`Text: ${text}`);
     }
     if (draft) {
       parts.push("", "Rule-based draft: " + (draft.text || ""));
-      if (draft.notes && draft.notes.length) parts.push("Draft notes: " + draft.notes.join(" "));
+      const notes = (draft.notes || []).map((n) => (typeof n === "string" ? n : NOTE[n.id] ? NOTE[n.id] + (n.words || []).join(", ") + "." : "")).filter(Boolean);
+      if (notes.length) parts.push("Draft notes: " + notes.join(" "));
     }
     const dict = dictionaryFor(direction, draft);
     if (dict.length) parts.push("", "Dictionary entries for the words in this sentence:", ...dict);
-    const ex = nearestExamples(direction, direction === "en2ap" ? (pivotEnglish || text) : text, draftRoots(draft), 14);
+    const ex = nearestExamples(direction, direction === "en2ap" ? (fromHindi ? lemmas(draft) : pivotEnglish || text) : text, draftRoots(draft), 14);
     if (ex.length) parts.push("", "Closest example sentences from the dictionaries:", ...ex.map((x) => `AP: ${x.ap}  |  EN: ${x.en}  (${x.src})`));
     return parts.join("\n");
   }
@@ -222,7 +231,7 @@
   function verify(result, direction) {
     if (direction !== "en2ap" || !root.ApataniAp2En) return [];
     const bad = [];
-    String(result.translation || "").replace(/⟨[^⟩]*⟩/g, " ").split(/\s+/).forEach((raw) => {
+    String(result.translation || "").replace(/⟨[^⟩]*⟩/g, " ").replace(/[\u0900-\u097F]+/g, " ").split(/\s+/).forEach((raw) => {
       const w = raw.replace(/^[.,!?;:"“”()]+|[.,!?;:"“”()]+$/g, "");
       if (w.length < 2 || !root.ApataniAp2En.analyzeWord) return;
       const a = root.ApataniAp2En.analyzeWord(w);
@@ -242,7 +251,8 @@
   }
 
   /**
-   * translate({ direction: "en2ap" | "ap2en", text, sourceLang?, pivotEnglish?, draft? })
+   * translate({ direction: "en2ap" | "ap2en", text, sourceLang?, targetLang?, pivotEnglish?, draft? })
+   * "en2ap" is into Apatani (sourceLang "hi": from Hindi, no pivot), "ap2en" from Apatani (targetLang "hi": into Hindi)
    * → { translation, community_spelling, words[], notes, confidence, unverified[], usage }
    */
   async function translate(o) {
@@ -262,6 +272,7 @@
         messages: [{ role: "user", content: buildUserMessage(o) }]
       });
       if (response.stop_reason === "refusal") throw new Error("The model declined this request" + (response.stop_details && response.stop_details.category ? " (" + response.stop_details.category + ")." : "."));
+      if (response.stop_reason === "schema_enforcement_failed") throw new Error("The model's answer did not have the expected form. Try again.");
       if (response.stop_reason === "max_tokens") throw new Error("The answer was cut off. Try a shorter text.");
       const block = (response.content || []).find((b) => b.type === "text");
       if (!block) throw new Error("The model returned no text.");
@@ -296,6 +307,7 @@
         messages: [{ role: "user", content: `Translate from ${fromName} into ${toName}:\n\n${text}` }]
       });
       if (response.stop_reason === "refusal") throw new Error("The model declined this request.");
+      if (response.stop_reason === "schema_enforcement_failed") throw new Error("The model's answer did not have the expected form. Try again.");
       const block = (response.content || []).find((b) => b.type === "text");
       if (!block) throw new Error("The model returned no text.");
       return JSON.parse(block.text).translation;

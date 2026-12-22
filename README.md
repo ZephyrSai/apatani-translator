@@ -4,12 +4,14 @@ A static web app that translates between **Apatani** (*Tanw Aguñ*, a Tani langu
 
 > **For educational, non-commercial use only.** This is a free learning tool, not an official translation service. It is not affiliated with the Apatani Language Development Committee (ALDC), the Apatani Language Society or the dictionaries' authors. The dictionary data belongs to its authors and is used under their terms or with their permission (see [Sources and credits](#sources-and-credits)). Please do not use the app or its data commercially. If you hold rights to any of the data and want it changed or removed, open an issue.
 
-> **Machine translation of Apatani is experimental.** No openly shareable parallel corpus exists, so the engine is built from dictionaries and published grammar, not trained on translations. On 111 sentences from Abraham's 1985 grammar that it had not seen, about half the words of its Apatani matched Abraham's (56%, 11 sentences word for word), and translating Abraham's Apatani back gave about half of his English words (50%). Check anything important with a fluent speaker. Every output shows, word by word, where each Apatani form came from, and it flags guesses and English loans instead of hiding them.
+> **Machine translation of Apatani is experimental.** No openly shareable parallel corpus exists, so the engine is built from dictionaries and published grammar, not trained on translations. Compared with 107 sentences from Abraham's 1985 grammar, 55% of the words match from English to Apatani and 55% back; with Hindi it is 57% and 63% (see [Accuracy](#accuracy)). Check anything important with a fluent speaker. Every output shows, word by word, where each Apatani form came from, and it flags guesses and English loans instead of hiding them.
 
 ## What it does
 
 - **Both directions.** It translates English → Apatani and Apatani → English, including relative clauses ("The woman who sells vegetables is my aunt"), questions, negation, the person-sensitive tense suffixes (*-du/-do*, *-to/-ne*, *-ci/-kiñdo*), possession, posture existentials, numerals with classifiers, and imperatives.
-- **Other languages through English.** Hindi, 12 more Indian languages (Assamese, Bengali, Gujarati, Kannada, Malayalam, Marathi, Nepali, Odia, Punjabi, Tamil, Telugu, Urdu), and Arabic, Chinese, French, German, Japanese, Korean, Russian and Spanish. For each language the app uses, in this order:
+- **Hindi, directly.** Hindi → Apatani and Apatani → Hindi do not go through English and need no download, network or key. Hindi has its own parser (verb groups like *जाना चाहता हूँ*, *कर रहा था*; postpositions; *ने*; compound verbs) that feeds the same Apatani generator, and its own sentence builder with gender, number and *ने* agreement.
+- **Hindi words for the gaps.** In Hindi mode, a word with no Apatani equivalent stays in Hindi, in Devanagari and in its dictionary form, the way speakers mix the two: *सरकार ने नया अस्पताल बनाया* → *सरकार haspatvr niti mwne*. Verbs are borrowed with *mw-* "do", as in the dictionaries' own examples (*चार्ज कर दो* → *चार्ज mwto*). Kept words are coloured, listed under the translation, read aloud by the device's Hindi voice, and understood when translating back. Type Hindi in Devanagari; Hindi in Roman letters is not supported yet.
+- **Other languages through English.** 12 Indian languages (Assamese, Bengali, Gujarati, Kannada, Malayalam, Marathi, Nepali, Odia, Punjabi, Tamil, Telugu, Urdu), and Arabic, Chinese, French, German, Japanese, Korean, Russian and Spanish. For each language the app uses, in this order:
   1. the browser's built-in translator (Chrome on a desktop);
   2. on-device Opus-MT models, once you allow them in Settings;
   3. AI mode, if you turned it on.
@@ -21,16 +23,16 @@ A static web app that translates between **Apatani** (*Tanw Aguñ*, a Tani langu
   3. tone and glottal marks, when you type them (*milo* 'male' is not *milò* 'husband');
   4. the meanings you picked before. Words with other meanings get a **▾** menu; your pick is remembered with the words around it.
 
-  Every choice made this way is marked **◆** and explained in the notes. On 400 held-out dictionary examples with an ambiguous Apatani word, the right meaning goes from 47% without context to 59% with it (`node tests/context-eval.cjs`). Context can be switched off in Settings.
+  Every choice made this way is marked **◆** and explained in the notes. On 503 held-out dictionary examples with an ambiguous Apatani word, the right meaning goes from 55% without context to 63% with it (`node tests/context-eval.cjs`). Context can be switched off in Settings.
 - **Older sources as a fallback.** When neither dictionary has a word, the translators look in STEDT (Sun's 1993 transcription of Abraham 1985 and Simon 1972), P. T. Abraham's 1987 *Apatani–English–Hindi Dictionary* and the Tanilogy dataset, converted to the ALDC alphabet (*music* → *ayu*, *refuse* → *agine*, *accept* → *ladu*). These are older transcriptions without tone marks, so they are marked with a dotted pink line and named in the notes. 111 example sentences from Abraham's 1985 *Apatani Grammar* (*The dog caught the hen* = *Aki hw paro sw mi cibine*) and Tanilogy's 107 are also used as whole-sentence matches.
 - **A word-by-word breakdown.** Each Apatani word is coloured by its source: *Tanw Aguñ*, DAL, the older sources, grammar, inferred, nearest word, loan or unknown.
 - **Apatani voice.** Words are played from **3,686 native-speaker recordings**. An inflected word is stitched together from the recordings of its root and suffix. A formant synthesiser is used only for pieces that have no recording, and the app tells you how much of each sentence is recorded, joined or synthetic. You can download the result as a WAV file.
 - **Apatani speech input.** An on-device phone recogniser turns your speech into sounds and offers the closest dictionary words and phrasebook sentences to pick from. It is not free dictation: there is no Apatani speech corpus to train one on.
 - **Speech for the other languages.** Voices and speech recognition come from the browser where it supports them. Otherwise an on-device Whisper model handles speech input. English and Hindi work in most desktop browsers. Voices for the other languages depend on the operating system, and **Settings → What works in this browser** lists them for your device.
-- **Optional AI mode (bring your own key).** With an Anthropic API key, Claude (`claude-opus-5-5`) checks each sentence against the dictionary entries, example sentences and the rule engine's draft. Every Apatani word it returns is checked against the dictionaries. The key is stored only in your browser and is sent only to `api.anthropic.com`.
-- **Dictionary, phrasebook and grammar tables.** 18,653 entries, searchable in English or Apatani: 12,882 from the two dictionaries and 5,771 from the older sources. Spelling can be shown in ALDC script, everyday spelling, or both.
+- **Optional AI mode (bring your own key).** With an Anthropic API key, Claude (`claude-opus-5-6`) checks each sentence against the dictionary entries, example sentences and the rule engine's draft. Every Apatani word it returns is checked against the dictionaries. The key is stored only in your browser and is sent only to `api.anthropic.com`.
+- **Dictionary, phrasebook and grammar tables.** 18,653 entries, searchable in English, Hindi or Apatani, with Hindi meanings shown in Hindi mode: 12,882 from the two dictionaries and 5,771 from the older sources. Spelling can be shown in ALDC script, everyday spelling, or both.
 - **Help train.** A guided tab for Apatani speakers (direct link: `…/#train`). Speakers translate sets of English and Hindi sentences into Apatani, record themselves reading them, and record words the voice has no recording for. Only after a speaker has written their own version does the app show its translation, for them to rate. Nothing leaves the device until the speaker sends it as one ZIP file, by the phone's share menu (email, WhatsApp), as a download plus an email draft, or, if configured, directly through FormSubmit. See [Collecting contributions](#collecting-contributions).
-- **Hindi page (हिंदी).** A switch in the header shows the page in English or Hindi, for speakers who read Hindi but not English. Everything a speaker uses is translated: Help train (including the consent text, the sentence sets and the meanings of the words to record), the translator's controls, the tabs and the notices. In Hindi, each sentence to translate is shown in Hindi first, and the translator defaults to Hindi ⇄ Apatani. The grammar notes, settings and licence texts stay in English, and so do the dictionary's meanings, which come from English dictionaries. A link with `?ui=hi` opens the page in Hindi. The Hindi text is in `js/i18n/hi.js`.
+- **Hindi page (हिंदी).** A switch in the header shows the page in English or Hindi, for speakers who read Hindi but not English. Everything a speaker uses is translated: Help train (including the consent text, the sentence sets and the meanings of the words to record), the translator's controls, the tabs and the notices. In Hindi, each sentence to translate is shown in Hindi first, and the translator defaults to Hindi ⇄ Apatani. The dictionary shows its meanings in Hindi as well. The grammar notes, settings and licence texts stay in English. A link with `?ui=hi` opens the page in Hindi. The Hindi text is in `js/i18n/hi.js`.
 - **Your corrections.** Fix a translation once and the app reuses your version from then on. History, saved phrases and corrections stay in `localStorage`, and you can export or import them as JSON.
 
 ## Run it locally
@@ -82,6 +84,10 @@ The sentence sets are in `js/train/prompts.js`. The word list (`js/train/words.j
 |---|---|
 | `js/core/en2ap.js` | English → Apatani: compromise parse → clause structure → SOV generator with person-sensitive suffixes |
 | `js/core/ap2en.js` | Apatani → English: morphological analyser (root + suffix chains) → phrases → English generator |
+| `js/core/hindi.js` | Hindi word forms: nouns, adjectives, verbs, spelling variants, Devanagari ↔ Roman |
+| `js/core/hi2ap.js` | Hindi → Apatani: Hindi parse → the same clause structure and generator as English |
+| `js/core/ap2hi.js` | Apatani → Hindi: the same analyser as English → Hindi sentence with agreement |
+| `js/core/hindi_load.js` | Loads the Hindi files (about 1.3 MB) the first time Hindi is used |
 | `js/core/lexindex.js` | Lookups and ranking over both dictionaries |
 | `js/core/context.js` | Choosing between meanings by context (qualifiers, examples, word classes, tone marks, your picks) |
 | `js/core/numbers.js` | Numerals and classifiers |
@@ -90,11 +96,26 @@ The sentence sets are in `js/train/prompts.js`. The word list (`js/train/words.j
 | `js/speech/apatani_tts.js` | Apatani voice from native recordings |
 | `js/speech/apatani_stt.js` | Apatani phone recogniser + dictionary matching |
 | `js/speech/browser_speech.js` | Browser voices, speech recognition, Whisper fallback |
-| `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook), `approx.js` (nearest dictionary words, built from WordNet by `tools/build_approx.py`), `loans.js` (English loans attested in the dictionaries' Apatani sentences, `tools/build_loans.cjs`), `extra.js` (STEDT, Abraham 1987 and 1985, and Tanilogy, `tools/build_extra.cjs`, `tools/recover_abraham1985.cjs`), `context.js` (example sentences reduced to the words around each entry, `tools/build_context.cjs`), `semclass.js` (WordNet word classes, `tools/build_semclass.py`) |
+| `js/data/` | `lexicon.js` (*Tanw Aguñ*), `dal.js` (DAL), `grammar.js` (function words, suffixes, phrasebook), `approx.js` (nearest dictionary words, built from WordNet by `tools/build_approx.py`), `loans.js` (English loans attested in the dictionaries' Apatani sentences, `tools/build_loans.cjs`), `extra.js` (STEDT, Abraham 1987 and 1985, and Tanilogy, `tools/build_extra.cjs`, `tools/recover_abraham1985.cjs`), `context.js` (example sentences reduced to the words around each entry, `tools/build_context.cjs`), `semclass.js` (WordNet word classes, `tools/build_semclass.py`), `attest.js`, `ap_attest.js` and `hi_attest.js` (which word speakers use for a meaning, counted in the example sentences, `tools/build_attest.cjs`), `hi_vocab.js` (everyday Hindi words), `hi_gloss.js` (Hindi meanings of the entries) and `hi_examples.js` (Hindi versions of the example sentences), checked by `tools/build_hindi.cjs` |
 | `js/train/` | The Help train tab: sentence sets, word list, recorder, ZIP packaging, sending |
 | `js/i18n/ui.js`, `js/i18n/hi.js` | The English / हिंदी switch and the Hindi text of the page |
 | `tools/` | Scripts that regenerate the data files |
 | `reports/` | Research report on Apatani and on the approach taken here |
+
+## Accuracy
+
+`node tests/corpus-eval.cjs --cv` compares the engine's output with all 2,466 example sentences in the sources, with whole-sentence matches switched off and the word counts rebuilt without the sentences being tested (`--hi` for Hindi, `--rev` for the way back, `--src ABR85` for Abraham's sentences only). "Words" is the share of words in common.
+
+| | All 2,466 sentences | Abraham's 107 sentences |
+|---|---|---|
+| English → Apatani | 38% | 55% |
+| Apatani → English | 39% | 55% |
+| Hindi → Apatani | 38% | 57% |
+| Apatani → Hindi | 47% | 63% |
+
+Before this version, English → Apatani scored 33% on all sentences and Apatani → English 37%, measured the same way.
+
+Two cautions. The grammar rules were written with these sentences in view, so the figures are not a blind test. And the Hindi side of the pairs was written for this project from the English (see [ATTRIBUTION.md](ATTRIBUTION.md)), so it is not an independent reference. A sentence can often be said in more than one way, so a word that does not match is not always wrong.
 
 ## Sources and credits
 

@@ -1,7 +1,7 @@
 /*
- * Languages the translator can pivot through. Apatani is always one side; every other language
- * goes through English (X → English → Apatani, Apatani → English → X), because English is the
- * only language with an Apatani dictionary.
+ * Languages on the other side of the translator. Apatani is always one side.
+ * direct: true  — English and Hindi have their own engines (js/core/en2ap.js, ap2en.js, hi2ap.js, ap2hi.js).
+ * The rest go through English (X → English → Apatani, Apatani → English → X).
  *
  * bcp:   BCP-47 tag used for browser speech (speechSynthesis / SpeechRecognition).
  * opus:  Opus-MT ONNX models (Helsinki-NLP, Apache-2.0, converted by Xenova) for on-device
@@ -15,8 +15,8 @@
   const MUL = (tok) => O("Xenova/opus-mt-mul-en", "Xenova/opus-mt-en-mul", tok);
 
   const LANGS = [
-    { code: "en", name: "English", native: "English", bcp: "en-IN", group: "Main", whisper: "english" },
-    { code: "hi", name: "Hindi", native: "हिन्दी", bcp: "hi-IN", group: "Main", whisper: "hindi", opus: O("Xenova/opus-mt-hi-en", "Xenova/opus-mt-en-hi") },
+    { code: "en", name: "English", native: "English", bcp: "en-IN", group: "Main", direct: true, whisper: "english" },
+    { code: "hi", name: "Hindi", native: "हिन्दी", bcp: "hi-IN", group: "Main", direct: true, whisper: "hindi", opus: O("Xenova/opus-mt-hi-en", "Xenova/opus-mt-en-hi") },
 
     { code: "as", name: "Assamese", native: "অসমীয়া", bcp: "as-IN", group: "Indian languages", whisper: "assamese", opus: MUL("asm") },
     { code: "bn", name: "Bengali", native: "বাংলা", bcp: "bn-IN", group: "Indian languages", whisper: "bengali", opus: MUL("ben") },

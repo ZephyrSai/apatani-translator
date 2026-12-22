@@ -8,6 +8,8 @@
 "use strict";
 const { load } = require("./load.cjs");
 const c = load();
+// These word counts come from the same example sentences, so they are left out here.
+c.APATANI_AP_ATTEST = null; c.APATANI_ATTEST = null;
 const L = c.ApataniLex, AP = c.ApataniAp2En, EN = c.ApataniEn2Ap, X = c.ApataniContext, nlp = c.nlp;
 const D = c.APATANI_DAL, C = c.APATANI_CONTEXT;
 const verbose = process.argv.includes("--verbose");

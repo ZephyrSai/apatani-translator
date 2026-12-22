@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tanw Aguñ Studio — Apatani translator</title>
-  <meta name="description" content="Translate between Apatani (Tanw Aguñ / Tanii) and English, Hindi and 20 other languages, in your browser. Built on the Tanw Aguñ dictionary and the Dictionary of the Apatani Language, with native-speaker recordings." />
+  <meta name="description" content="Translate between Apatani (Tanw Aguñ / Tanii) and Hindi, English and 20 other languages, in your browser. Built on the Tanw Aguñ dictionary and the Dictionary of the Apatani Language, with native-speaker recordings." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -25,7 +25,7 @@
         </div>
         <div>
           <h1 class="brand-title">Tanw Aguñ <span class="brand-sub">Apatani Studio</span></h1>
-          <p class="brand-tagline"><span data-i18n="h.tagline">Apatani ⇄ English, Hindi &amp; 20 more languages</span> · <span id="lex-stats">dictionary loading…</span></p>
+          <p class="brand-tagline"><span data-i18n="h.tagline">Apatani ⇄ Hindi, English &amp; 20 more languages</span> · <span id="lex-stats">dictionary loading…</span></p>
         </div>
       </div>
 
@@ -110,7 +110,7 @@
           </div>
           <div id="ai-panel" class="ai-panel" hidden></div>
           <div id="gloss-panel" class="gloss-panel" hidden>
-            <div class="gloss-header"><span data-i18n="">Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar" data-i18n="">grammar</i><i class="src-inferred" data-i18n="">built by rule</i><i class="src-x-other" data-i18n="">older sources</i><i class="src-approx" data-i18n="">≈ nearest word</i><i class="src-ctx" data-i18n="">◆ chosen from context · ▾ other meanings</i><i class="src-unknown" data-i18n="">not found</i></span></div>
+            <div class="gloss-header"><span data-i18n="">Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar" data-i18n="">grammar</i><i class="src-inferred" data-i18n="">built by rule</i><i class="src-x-other" data-i18n="">older sources</i><i class="src-approx" data-i18n="">≈ nearest word</i><i class="src-hindi" data-i18n="">Hindi word kept</i><i class="src-ctx" data-i18n="">◆ chosen from context · ▾ other meanings</i><i class="src-unknown" data-i18n="">not found</i></span></div>
             <div id="gloss-chips" class="gloss-chips"></div>
             <ul id="notes" class="notes"></ul>
             <details class="correct-box">
@@ -135,7 +135,7 @@
     <section id="tab-dictionary" class="tab-panel" role="tabpanel" hidden>
       <div class="card dict-controls-card">
         <div class="dict-controls">
-          <input type="search" id="dict-search" placeholder="Search English or Apatani (either spelling)…" aria-label="Search the dictionary" data-i18n-ph="" data-i18n-aria="" />
+          <input type="search" id="dict-search" placeholder="Search English, Hindi or Apatani (either spelling)…" aria-label="Search the dictionary" data-i18n-ph="" data-i18n-aria="" />
           <select id="dict-src" aria-label="Source" data-i18n-aria="">
             <option value="all" data-i18n="">All sources</option>
             <option value="TA">Tanw Aguñ</option>
@@ -269,6 +269,8 @@
   <script src="js/data/context.js"></script>
   <script src="js/data/semclass.js"></script>
   <script src="js/data/grammar.js"></script>
+  <script src="js/data/attest.js"></script>
+  <script src="js/data/ap_attest.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/orthography.js"></script>
   <script src="js/core/lexindex.js"></script>
@@ -276,6 +278,7 @@
   <script src="js/core/numbers.js"></script>
   <script src="js/core/en2ap.js"></script>
   <script src="js/core/ap2en.js"></script>
+  <script src="js/core/hindi_load.js"></script>
   <script src="js/core/ai.js"></script>
   <script src="js/i18n/languages.js"></script>
   <script src="js/i18n/hi.js"></script>
