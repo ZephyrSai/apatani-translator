@@ -161,6 +161,21 @@
   }
   const isWord = (w) => w && !/^-|-$/.test(w.ap) && (w.src === "TA" || w.src === "DAL" || w.src === "grammar" || (w.src && /^x-/.test(w.src)));
   function look(t, pos, direct) {
+    const w = look0(t, pos, direct), X = root.ApataniContext;
+    if (!w || !w.choices || !X) return w;
+    // the word shown is the first of its choices, and a meaning picked before in a sentence like this one wins
+    const cx = K.context(), key = w.lemma || w.en, self = X.pickKey(key);
+    const others = new Set(cx ? [...cx.words.keys()].filter((x) => x !== self) : []);
+    const c = X.picked("en", key, w.choices, others);
+    const at = String(w.root || w.ap).replace(/ mw$/, "");
+    const now = c || w.choices.find((q) => q.a === at) || w.choices.find((q) => L.loose(q.a) === L.loose(at));
+    if (!now) return w;
+    const choices = [now].concat(w.choices.filter((q) => q !== now));
+    if (!c || c.a === at) return Object.assign(w, { choices });
+    const e = (L.ap(c.a) || []).find((x) => x.a === c.a && x.e === c.e) || {};
+    return W(c.a + (pos === "v" && e.p === "n" ? " mw" : ""), w.en, c.src, w.role, c.e, { hi: true, lemma: w.lemma, enLemma: w.enLemma, au: e.au, ctx: "you chose it before", choices });
+  }
+  function look0(t, pos, direct) {
     const lx = t.lx || { hi: t.hi }, en = lx.en || [];
     const label = lx.hi || t.hi;
     const done = (w, x) => Object.assign(w, { en: label, hi: true }, x);

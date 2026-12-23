@@ -226,7 +226,7 @@
       if (pref && r.e.a === pref) score += PREFER_BONUS + (r.e.src === "TA" ? 1 : 0);
       const b = X ? X.enBonus(key, r, ctx) : null;
       if (b && b.bonus) fits = true;
-      return { a: r.e.a, entry: r.e, sense: r.sense, base: score, score: score + (b ? b.bonus : 0), ctxWhy: b ? b.why : null, exact: r.exact, src: r.e.src };
+      return { a: r.e.a, entry: r.e, sense: r.sense, base: score, score: score + (b ? b.bonus : 0), ctxWhy: b ? b.why : null, picked: !!(b && b.picked), exact: r.exact, src: r.e.src };
     });
     // what speakers use for this word in general, unless the rest of the sentence points somewhere
     const seenIn = fits ? null : attested(key);
@@ -247,6 +247,7 @@
 
   function best(lemma, pos, ctx) {
     const all = en(lemma, pos, ctx);
+    if (all[0] && all[0].picked) return all[0]; // the reader chose it for a sentence like this one
     // the two dictionaries first; extra sources only when they have nothing usable
     const main = all.filter((c) => !c.entry.extra);
     return pick(main, pos) || (main.length === all.length ? null : pick(all.filter((c) => c.entry.extra), pos));

@@ -2,249 +2,284 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tanw Aguñ Studio — Apatani translator</title>
   <meta name="description" content="Translate between Apatani (Tanw Aguñ / Tanii) and Hindi, English and 20 other languages, in your browser. Built on the Tanw Aguñ dictionary and the Dictionary of the Apatani Language, with native-speaker recordings." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23b23c25'/%3E%3Cpath d='M18 7l9 11-9 11L9 18z' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Ccircle cx='18' cy='18' r='3.2' fill='%23fff'/%3E%3C/svg%3E" />
+  <script>
+    // the saved theme and page language, before anything is drawn
+    try {
+      var p = JSON.parse(localStorage.getItem("apatani.prefs.v2") || "{}").theme || "light";
+      if (p === "auto") p = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", p);
+    } catch (e) { /* no storage: light */ }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=20261223" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-translate" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2c0 4-2 7-5 8.5M5.5 9c1 2.5 3.5 4 6 4.5M12.5 21l4.5-10 4.5 10M14 18h6" /></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 18.5v-13A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5zm0 0A2.5 2.5 0 0 1 6.5 16H20" /></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z" /></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" /></symbol>
+    <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4-3-6.5-7.5-6.5C4.5 9.5 7.5 12 12 12zM12 15c0-3.5 2.5-5.5 7.5-5.5 0 3.5-3 5.5-7.5 5.5z" /></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15.5 4.5L19 8l-3.5 3.5M20 16H5M8.5 12.5L5 16l3.5 3.5" /></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2" /><path d="M5.5 15h-.5A1.5 1.5 0 0 1 3.5 13.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5" /></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7.5l4-4 4 4M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12" /></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5V15M8 11l4 4 4-4M5 20h14" /></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" /></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" /></symbol>
+  </svg>
+
   <div class="ziro-band" aria-hidden="true"></div>
 
   <header class="site-header">
     <div class="container header-inner">
-      <div class="brand">
-        <div class="brand-emblem" aria-hidden="true">
+      <a class="brand" href="#translate">
+        <span class="brand-emblem" aria-hidden="true">
           <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-            <rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-width="2" />
-            <path d="M18 7L27 18L18 29L9 18L18 7Z" stroke="currentColor" stroke-width="2" />
-            <circle cx="18" cy="18" r="3.5" fill="currentColor" />
+            <rect width="36" height="36" rx="9" fill="currentColor" />
+            <path d="M18 7l9 11-9 11L9 18z" stroke="#fff" stroke-width="2" />
+            <circle cx="18" cy="18" r="3" fill="#fff" />
           </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">Tanw Aguñ <span class="brand-sub">Apatani Studio</span></h1>
-          <p class="brand-tagline"><span data-i18n="h.tagline">Apatani ⇄ Hindi, English &amp; 20 more languages</span> · <span id="lex-stats">dictionary loading…</span></p>
-        </div>
-      </div>
+        </span>
+        <h1 class="brand-title">Tanw Aguñ <span class="brand-sub">Apatani Studio</span></h1>
+      </a>
+
+      <nav class="main-nav" aria-label="Sections" data-i18n-aria="">
+        <a class="nav-tab active" href="#translate" data-tab="translator" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-translate" /></svg><span data-i18n="">Translator</span></a>
+        <a class="nav-tab" href="#dictionary" data-tab="dictionary"><svg class="ic" aria-hidden="true"><use href="#i-book" /></svg><span data-i18n="">Dictionary</span></a>
+        <a class="nav-tab" href="#phrases" data-tab="grammar"><svg class="ic" aria-hidden="true"><use href="#i-chat" /></svg><span data-i18n="">Phrases</span></a>
+        <a class="nav-tab" href="#saved" data-tab="storage"><svg class="ic" aria-hidden="true"><use href="#i-star" /></svg><span data-i18n="">Saved</span></a>
+        <a class="nav-tab" href="#train" data-tab="train"><svg class="ic" aria-hidden="true"><use href="#i-sprout" /></svg><span data-i18n="">Help train</span></a>
+      </nav>
 
       <div class="header-controls">
         <div class="segmented ui-lang" role="group" aria-label="Language of the page / पेज की भाषा">
-          <button type="button" class="seg-btn" data-ui="en" lang="en" title="Show this page in English">English</button>
+          <button type="button" class="seg-btn" data-ui="en" lang="en" title="Show this page in English"><span class="wide">English</span><span class="narrow" aria-hidden="true">En</span></button>
           <button type="button" class="seg-btn" data-ui="hi" lang="hi" title="यह पेज हिंदी में दिखाएँ">हिंदी</button>
         </div>
-        <div class="segmented" role="group" aria-label="Apatani spelling" data-i18n-aria="Apatani spelling">
-          <button type="button" class="seg-btn active" data-ortho="both" title="Show the dictionary spelling and the everyday spelling" data-i18n="Both" data-i18n-title="">Both</button>
-          <button type="button" class="seg-btn" data-ortho="aldc" title="ALDC Modified Roman Script, as in the Tanw Aguñ dictionary" data-i18n-title="">ALDC</button>
-          <button type="button" class="seg-btn" data-ortho="everyday" title="Everyday community spelling (ii, ng, ny, ly)" data-i18n="Everyday" data-i18n-title="">Everyday</button>
+        <button type="button" id="menu-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" title="Spelling, theme and settings" aria-label="Spelling, theme and settings" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-sliders" /></svg></button>
+        <div id="menu" class="menu" hidden>
+          <p class="menu-label" id="lbl-spell" data-i18n="">Apatani spelling</p>
+          <div class="menu-group" role="group" aria-labelledby="lbl-spell">
+            <button type="button" class="menu-opt" data-ortho="both"><span data-i18n="Both spellings">Both spellings</span><span class="menu-eg">qwi · ngii</span></button>
+            <button type="button" class="menu-opt" data-ortho="aldc"><span data-i18n="Dictionary spelling (ALDC)">Dictionary spelling (ALDC)</span><span class="menu-eg">qwi</span></button>
+            <button type="button" class="menu-opt" data-ortho="everyday"><span data-i18n="Everyday spelling">Everyday spelling</span><span class="menu-eg">ngii</span></button>
+          </div>
+          <p class="menu-label" id="lbl-theme" data-i18n="">Theme</p>
+          <div class="segmented menu-seg" role="group" aria-labelledby="lbl-theme">
+            <button type="button" class="seg-btn" data-theme-set="light" data-i18n="">Light</button>
+            <button type="button" class="seg-btn" data-theme-set="dark" data-i18n="">Dark</button>
+            <button type="button" class="seg-btn" data-theme-set="auto" data-i18n="">Same as device</button>
+          </div>
+          <a class="menu-link" href="#settings" data-i18n="Settings & sources">Settings &amp; sources</a>
         </div>
-        <button type="button" id="theme-toggle" class="icon-btn" title="Light or dark theme" aria-label="Toggle theme" data-i18n-title="" data-i18n-aria=""><span class="theme-icon">◐</span></button>
       </div>
     </div>
-
-    <nav class="container nav-tabs" role="tablist" aria-label="Sections" data-i18n-aria="">
-      <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="translator"><span data-i18n="">Translator</span></button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="dictionary"><span data-i18n="">Dictionary</span> <span class="badge" id="dict-count-badge"></span></button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="grammar"><span data-i18n="Phrasebook & grammar">Phrasebook &amp; grammar</span></button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="storage"><span data-i18n="">Saved</span> <span class="badge" id="saved-count-badge">0</span></button>
-      <button type="button" class="nav-tab nav-train" role="tab" aria-selected="false" data-tab="train"><span data-i18n="">Help train</span></button>
-      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="settings"><span data-i18n="Settings & sources">Settings &amp; sources</span></button>
-    </nav>
   </header>
 
-  <div class="edu-notice" role="note">
-    <div class="container edu-inner">
-      <span data-i18n="h.notice"><strong>For educational, non-commercial use only.</strong>
-      This is a learning tool, not an official translation service, and it is not affiliated with the ALDC or the Apatani Language Society.
-      The dictionary data belongs to its authors and is used here under their terms.</span>
-      <button type="button" class="edu-link" data-goto="settings" data-i18n="">Sources and licences</button>
-    </div>
-  </div>
-
   <main class="container main-content">
-    <!-- TRANSLATOR -->
-    <section id="tab-translator" class="tab-panel active" role="tabpanel">
-      <div class="lang-bar card">
-        <div class="lang-side" id="lang-left"></div>
-        <button type="button" id="swap-btn" class="swap-btn" title="Swap direction" aria-label="Swap translation direction" data-i18n-title="" data-i18n-aria="">⇄</button>
-        <div class="lang-side" id="lang-right"></div>
-        <span id="ai-badge" class="ai-badge" hidden title="AI mode is on: Claude checks and improves each translation">AI mode</span>
-      </div>
-
-      <div class="translator-grid">
-        <div class="card pane-card">
-          <div class="pane-head">
-            <div class="pane-label"><span class="lang-pill" id="src-pill">English</span><span class="hint-text" id="src-hint">Words, questions or whole sentences</span></div>
-            <div class="pane-actions">
-              <button type="button" id="mic-btn" class="icon-btn mic-btn" title="Speak" aria-label="Speak instead of typing" data-i18n-aria="">🎤</button>
-              <button type="button" id="clear-input-btn" class="text-btn" data-i18n="">Clear</button>
-            </div>
-          </div>
-          <textarea id="src-input" rows="5" aria-label="Text to translate" data-i18n-aria=""></textarea>
-          <div id="mic-panel" class="mic-panel" hidden></div>
-          <div class="pane-foot">
-            <div class="example-chips" id="example-chips" aria-label="Examples"></div>
-            <button type="button" id="translate-btn" class="primary-btn">Translate <kbd>⌘↵</kbd></button>
-          </div>
+    <!-- TRANSLATE -->
+    <section id="tab-translator" class="tab-panel active">
+      <div class="sheet">
+        <div class="lang-bar">
+          <div class="lang-side" id="lang-left"></div>
+          <button type="button" id="swap-btn" class="swap-btn" title="Swap direction" aria-label="Swap translation direction" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-swap" /></svg></button>
+          <div class="lang-side" id="lang-right"></div>
         </div>
-
-        <div class="card pane-card output-card">
-          <div class="pane-head">
-            <div class="pane-label"><span class="lang-pill accent" id="out-pill">Apatani (Tanw Aguñ)</span><span id="engine-badge" class="strategy-badge" hidden></span></div>
-            <div class="pane-actions">
-              <button type="button" id="fav-btn" class="icon-btn" title="Save this phrase" aria-label="Save this phrase" data-i18n-title="" data-i18n-aria="" disabled>☆</button>
-              <button type="button" id="copy-btn" class="text-btn" data-i18n="" disabled>Copy</button>
+        <div class="panes">
+          <div class="pane pane-src">
+            <div class="src-wrap">
+              <textarea id="src-input" rows="2" aria-label="Text to translate" data-i18n-aria="" autocapitalize="sentences" spellcheck="false"></textarea>
+              <button type="button" id="clear-input-btn" class="icon-btn bare" title="Clear" aria-label="Clear" data-i18n-title="" data-i18n-aria="" hidden><svg class="ic" aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
-          </div>
-          <div id="output-area" class="output-area" aria-live="polite">
-            <p class="placeholder-msg">The translation appears here, with a word-by-word breakdown showing where each word came from.</p>
-          </div>
-          <div class="tts-bar">
-            <div class="tts-main-controls">
-              <button type="button" id="speak-btn" class="speak-btn" disabled><span class="speak-icon">▶</span> <span id="speak-label">Listen</span></button>
-              <button type="button" id="wav-btn" class="secondary-btn" disabled title="Download the Apatani audio as a WAV file" data-i18n-title="">↓ WAV</button>
-              <span id="voice-note" class="voice-note"></span>
+            <div id="mic-panel" class="mic-panel" hidden></div>
+            <div class="pane-tools">
+              <button type="button" id="mic-btn" class="tool-btn" aria-label="Speak instead of typing" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-mic" /></svg><span data-i18n="">Speak</span></button>
+              <span class="hint-text" id="src-hint"></span>
+              <button type="button" id="translate-btn" class="primary-btn">Translate</button>
             </div>
-            <label class="tuning-field"><span data-i18n="">Speed</span><input type="range" id="rate" min="0.7" max="1.3" step="0.05" value="1" /><span id="rate-val">1.00×</span></label>
+            <div class="example-chips" id="example-chips" role="group" aria-label="Examples" data-i18n-aria=""></div>
           </div>
-          <div id="ai-panel" class="ai-panel" hidden></div>
-          <div id="gloss-panel" class="gloss-panel" hidden>
-            <div class="gloss-header"><span data-i18n="">Word by word</span><span class="legend"><i class="src-TA">Tanw Aguñ</i><i class="src-DAL">DAL</i><i class="src-grammar" data-i18n="">grammar</i><i class="src-inferred" data-i18n="">built by rule</i><i class="src-x-other" data-i18n="">older sources</i><i class="src-approx" data-i18n="">≈ nearest word</i><i class="src-hindi" data-i18n="">Hindi word kept</i><i class="src-ctx" data-i18n="">◆ chosen from context · ▾ other meanings</i><i class="src-unknown" data-i18n="">not found</i></span></div>
-            <div id="gloss-chips" class="gloss-chips"></div>
-            <ul id="notes" class="notes"></ul>
-            <details class="correct-box">
-              <summary data-i18n="">Know a better translation? Save a correction</summary>
-              <form id="correct-form" class="custom-form">
-                <input type="text" id="correct-en" placeholder="English" data-i18n-ph="" required />
-                <input type="text" id="correct-ap" placeholder="Apatani" data-i18n-ph="" required />
-                <button type="submit" class="secondary-btn" data-i18n="">Save correction</button>
-              </form>
-              <p class="fine" data-i18n="">Corrections stay in this browser and are used the next time the same sentence is translated, in both directions.</p>
-            </details>
+          <div class="pane pane-out">
+            <div id="output-area" class="output-area" aria-live="polite"><p class="placeholder-msg" data-i18n="">Translation</p></div>
+            <div class="out-tools" id="out-tools" hidden>
+              <button type="button" id="speak-btn" class="speak-btn"><span class="speak-icon"></span><span id="speak-label">Listen</span></button>
+              <button type="button" id="slow-btn" class="tool-btn" aria-pressed="false" data-i18n="">Slow</button>
+              <span class="grow"></span>
+              <button type="button" id="copy-btn" class="icon-btn bare" title="Copy" aria-label="Copy" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-copy" /></svg></button>
+              <button type="button" id="fav-btn" class="icon-btn bare" title="Save this phrase" aria-label="Save this phrase" aria-pressed="false" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-star" /></svg></button>
+              <button type="button" id="share-btn" class="icon-btn bare" title="Share" aria-label="Share" data-i18n-title="" data-i18n-aria="" hidden><svg class="ic" aria-hidden="true"><use href="#i-share" /></svg></button>
+              <button type="button" id="wav-btn" class="icon-btn bare" title="Download the Apatani audio as a WAV file" aria-label="Download the Apatani audio as a WAV file" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-download" /></svg></button>
+            </div>
+            <p id="voice-note" class="voice-note"></p>
+            <div id="ai-panel" class="ai-panel" hidden></div>
           </div>
         </div>
       </div>
-      <div class="card train-callout">
-        <div data-i18n="h.callout"><b>Do you speak Apatani?</b> Help this translator get better: translate a few sentences and record some words. It takes about ten minutes.</div>
-        <button type="button" class="primary-btn" data-show-tab="train" data-i18n="">Help train →</button>
+
+      <p class="learn-note" data-i18n="">For learning, not for commercial use. Check anything important with a fluent speaker.</p>
+
+      <div class="card words-card" id="gloss-panel" hidden>
+        <div class="words-head"><h2 data-i18n="">Word by word</h2><p class="fine" data-i18n="">Tap a word to hear it, see where it comes from, or choose another meaning.</p></div>
+        <div id="gloss-chips" class="iw-line"></div>
+        <p id="gloss-marks" class="marks" hidden></p>
+        <ul id="notes" class="notes"></ul>
+        <details class="correct-box">
+          <summary data-i18n="">Know a better translation? Save a correction</summary>
+          <form id="correct-form" class="custom-form">
+            <label><span id="correct-en-label">English</span><input type="text" id="correct-en" required /></label>
+            <label><span data-i18n="">Apatani</span><input type="text" id="correct-ap" required /></label>
+            <button type="submit" class="secondary-btn" data-i18n="">Save correction</button>
+          </form>
+          <p class="fine" data-i18n="">Corrections stay in this browser and are used the next time the same sentence is translated, in both directions.</p>
+        </details>
+      </div>
+
+      <div class="train-callout">
+        <p data-i18n="h.callout"><b>Do you speak Apatani?</b> Help this translator get better: translate a few sentences and record some words. It takes about ten minutes.</p>
+        <a class="secondary-btn" href="#train" data-i18n="">Help train →</a>
       </div>
     </section>
 
     <!-- DICTIONARY -->
-    <section id="tab-dictionary" class="tab-panel" role="tabpanel" hidden>
-      <div class="card dict-controls-card">
-        <div class="dict-controls">
-          <input type="search" id="dict-search" placeholder="Search English, Hindi or Apatani (either spelling)…" aria-label="Search the dictionary" data-i18n-ph="" data-i18n-aria="" />
-          <select id="dict-src" aria-label="Source" data-i18n-aria="">
+    <section id="tab-dictionary" class="tab-panel" hidden>
+      <div class="page-head"><h2 data-i18n="">Dictionary</h2><p id="lex-stats"></p></div>
+      <div class="search-box">
+        <svg class="ic" aria-hidden="true"><use href="#i-search" /></svg>
+        <input type="search" id="dict-search" placeholder="Search in Apatani, Hindi or English" aria-label="Search the dictionary" data-i18n-ph="" data-i18n-aria="" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      </div>
+      <div id="dict-topics" class="chip-row" role="group" aria-label="Topics" data-i18n-aria=""></div>
+      <div class="dict-meta">
+        <span id="dict-results-count" role="status"></span>
+        <span class="dict-filters">
+          <label class="check"><input type="checkbox" id="dict-audio" /> <span data-i18n="">With recording</span></label>
+          <span class="select-wrap"><select id="dict-src" aria-label="Source" data-i18n-aria="">
             <option value="all" data-i18n="">All sources</option>
             <option value="TA">Tanw Aguñ</option>
             <option value="DAL">DAL 2009</option>
-            <option value="x" data-i18n="">Older sources (STEDT, Abraham 1987, Tanilogy)</option>
-          </select>
-          <label class="check"><input type="checkbox" id="dict-audio" /> <span data-i18n="">With recording</span></label>
-        </div>
-        <div class="dict-meta"><span id="dict-results-count"></span></div>
+            <option value="x" data-i18n="">Older sources</option>
+          </select><svg class="ic" aria-hidden="true"><use href="#i-chevron" /></svg></span>
+        </span>
       </div>
       <div id="dict-grid" class="dict-grid"></div>
       <div class="load-more-row"><button type="button" id="dict-load-more" class="secondary-btn" data-i18n="" hidden>Show more</button></div>
     </section>
 
-    <!-- PHRASEBOOK & GRAMMAR -->
-    <section id="tab-grammar" class="tab-panel" role="tabpanel" hidden>
-      <div class="grammar-layout">
-        <div class="card">
-          <div class="section-head"><h2 data-i18n="">Phrasebook</h2><p data-i18n="h.phrasebook">Checked against the DAL, Post &amp; Kanno (2013) and the Tanw Aguñ dictionary. Tap ▶ to hear it.</p></div>
-          <div id="phrasebook-list" class="phrasebook-list"></div>
+    <!-- PHRASES & GRAMMAR -->
+    <section id="tab-grammar" class="tab-panel" hidden>
+      <div class="page-head row-between">
+        <h2 data-i18n="Phrases and grammar">Phrases and grammar</h2>
+        <div class="segmented" role="group" aria-label="Phrases and grammar" data-i18n-aria="">
+          <button type="button" class="seg-btn active" data-learn="phrases" aria-pressed="true" data-i18n="">Phrases</button>
+          <button type="button" class="seg-btn" data-learn="grammar" aria-pressed="false" data-i18n="">Grammar</button>
         </div>
-        <div class="card">
-          <div class="section-head"><h2 data-i18n="">How Apatani sentences work</h2></div>
-          <div class="grammar-notes">
-            <p><b>Verb last.</b> Subject – time – place – object – verb: <i>Qo swlo apiñ dwdu</i> “I eat rice today” (I today rice eat).</p>
-            <p><b>Markers follow the noun:</b> <i>mi</i> (object, to someone), <i>ho</i> (in, at, to), <i>hokw</i> (from), <i>lo</i> (with, by), <i>pa</i> (for).</p>
-            <p><b>Tense depends on who speaks.</b> “I” in statements and “you” in questions take <i>-du / -to / -ci</i>; everyone else takes <i>-do / -ne / -kiñdo</i>: <i>Qo áato</i> “I came”, <i>Mò áane</i> “he came”, <i>No áato ha?</i> “did you come?”.</p>
-            <p><b>Negation sits inside the verb:</b> <i>áa-ma-ne</i> “did not come”; <i>dw-yo!</i> “don't eat!”.</p>
-            <p><b>Adjectives are verbs:</b> <i>Kwle káhèdo</i> “the river is big”.</p>
-          </div>
-          <h3 data-i18n="">Pronouns</h3>
-          <div class="table-wrap"><table class="data-table" id="pronoun-table"></table></div>
-          <h3 data-i18n="">Verb endings</h3>
-          <div class="table-wrap"><table class="data-table" id="suffix-table"></table></div>
-          <h3 data-i18n="">Counting words (classifiers)</h3>
-          <div class="table-wrap"><table class="data-table" id="classifier-table"></table></div>
-          <h3 data-i18n="">Letters</h3>
-          <div class="table-wrap"><table class="data-table" id="alphabet-table"></table></div>
+      </div>
+      <div id="learn-phrases">
+        <div id="phrase-cats" class="chip-row" role="group" aria-label="Topics" data-i18n-aria=""></div>
+        <div id="phrasebook-list" class="phrasebook-list"></div>
+        <p class="fine" data-i18n="h.phrasebook">Checked against the DAL, Post &amp; Kanno (2013) and the Tanw Aguñ dictionary.</p>
+      </div>
+      <div id="learn-grammar" class="grammar-layout" hidden>
+        <div class="card grammar-notes">
+          <h3 data-i18n="">How Apatani sentences work</h3>
+          <p data-i18n="h.g1"><b>Verb last.</b> Subject – time – place – object – verb: <i>Qo swlo apiñ dwdu</i> “I eat rice today” (I today rice eat).</p>
+          <p data-i18n="h.g2"><b>Markers follow the noun:</b> <i>mi</i> (object, to someone), <i>ho</i> (in, at, to), <i>hokw</i> (from), <i>lo</i> (with, by), <i>pa</i> (for).</p>
+          <p data-i18n="h.g3"><b>Tense depends on who speaks.</b> “I” in statements and “you” in questions take <i>-du / -to / -ci</i>; everyone else takes <i>-do / -ne / -kiñdo</i>: <i>Qo áato</i> “I came”, <i>Mò áane</i> “he came”, <i>No áato ha?</i> “did you come?”.</p>
+          <p data-i18n="h.g4"><b>Negation sits inside the verb:</b> <i>áa-ma-ne</i> “did not come”; <i>dw-yo!</i> “don't eat!”.</p>
+          <p data-i18n="h.g5"><b>Adjectives are verbs:</b> <i>Kwle káhèdo</i> “the river is big”.</p>
         </div>
+        <div class="card"><h3 data-i18n="">Pronouns</h3><div class="table-wrap"><table class="data-table" id="pronoun-table"></table></div></div>
+        <div class="card"><h3 data-i18n="">Verb endings</h3><div class="table-wrap"><table class="data-table" id="suffix-table"></table></div></div>
+        <div class="card"><h3 data-i18n="">Counting words (classifiers)</h3><div class="table-wrap"><table class="data-table" id="classifier-table"></table></div></div>
+        <div class="card"><h3 data-i18n="">Letters</h3><div class="table-wrap"><table class="data-table" id="alphabet-table"></table></div></div>
       </div>
     </section>
 
     <!-- SAVED -->
-    <section id="tab-storage" class="tab-panel" role="tabpanel" hidden>
+    <section id="tab-storage" class="tab-panel" hidden>
+      <div class="page-head"><h2 data-i18n="">Saved</h2><p data-i18n="">Kept in this browser only.</p></div>
       <div class="storage-grid">
         <div class="card">
-          <div class="section-head"><h2 data-i18n="">Saved phrases</h2><p data-i18n="">Kept in this browser. Add your own notes.</p></div>
+          <h3 data-i18n="">Saved phrases</h3>
           <div id="favorites-list" class="saved-list"></div>
         </div>
         <div class="card">
-          <div class="section-head row-between"><div><h2 data-i18n="">History</h2></div><button type="button" id="clear-history-btn" class="text-btn danger" data-i18n="">Clear</button></div>
-          <input type="search" id="history-filter" class="compact-search" placeholder="Filter…" data-i18n-ph="" />
+          <div class="row-between"><h3 data-i18n="">History</h3><button type="button" id="clear-history-btn" class="text-btn danger" data-i18n="Clear all">Clear all</button></div>
+          <input type="search" id="history-filter" class="compact-search" placeholder="Search your history" aria-label="Search your history" data-i18n-ph="" data-i18n-aria="" />
           <div id="history-list" class="saved-list"></div>
         </div>
         <div class="card">
-          <div class="section-head"><h2 data-i18n="">My corrections</h2><p data-i18n="">Used by the translator before anything else.</p></div>
+          <h3 data-i18n="">My corrections</h3><p class="fine" data-i18n="">Used by the translator before anything else.</p>
           <div id="corrections-list" class="saved-list"></div>
         </div>
-        <div class="card backup-card">
-          <div class="section-head"><h2 data-i18n="">Backup</h2><p data-i18n="">Move your saved phrases, history and corrections to another device.</p></div>
+        <div class="card">
+          <h3 data-i18n="">Backup</h3><p class="fine" data-i18n="">Move your saved phrases, history and corrections to another device.</p>
           <div class="backup-actions">
-            <button type="button" id="export-json-btn" class="secondary-btn" data-i18n="">Export JSON</button>
-            <label class="secondary-btn file-label"><span data-i18n="">Import JSON</span><input type="file" id="import-json-input" accept="application/json,.json" hidden /></label>
+            <button type="button" id="export-json-btn" class="secondary-btn" data-i18n="">Save a backup file</button>
+            <label class="secondary-btn file-label"><span data-i18n="">Open a backup file</span><input type="file" id="import-json-input" accept="application/json,.json" class="sr-only" /></label>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SETTINGS & SOURCES -->
-    <section id="tab-train" class="tab-panel" role="tabpanel" hidden>
+    <!-- HELP TRAIN -->
+    <section id="tab-train" class="tab-panel" hidden>
       <div id="train-root"></div>
     </section>
 
-    <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+    <!-- SETTINGS & SOURCES -->
+    <section id="tab-settings" class="tab-panel" hidden>
+      <div class="page-head"><h2 data-i18n="Settings & sources">Settings &amp; sources</h2></div>
       <div class="storage-grid">
         <div class="card">
-          <div class="section-head"><h2>AI mode (optional)</h2>
-            <p>With your own Anthropic API key, Claude (<code id="ai-model"></code>) checks every translation using the dictionary entries and example sentences, fixes word order and endings, and can translate languages the browser cannot. Every Apatani word it returns is checked against the dictionaries again.</p></div>
-          <form id="ai-form" class="custom-form">
-            <input type="password" id="ai-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key" />
-            <button type="submit" class="primary-btn">Save key</button>
-            <button type="button" id="ai-remove" class="text-btn danger">Remove key</button>
-          </form>
-          <label class="check"><input type="checkbox" id="ai-on" /> Use AI mode for translations</label>
-          <p class="fine"><b>Privacy:</b> the key is stored only in this browser (localStorage) and sent only to api.anthropic.com. With AI mode on, the text you translate is sent to Anthropic. Usage is billed to your key. Get a key at console.anthropic.com.</p>
+          <h3 data-i18n="">Voice speed</h3>
+          <label class="tuning-field"><input type="range" id="rate" min="0.7" max="1.3" step="0.05" value="1" aria-label="Voice speed" data-i18n-aria="" /><span id="rate-val">1.00×</span></label>
+          <h3 class="mt" data-i18n="">Meaning from context</h3>
+          <p data-i18n="h.ctx">Many Apatani words share a spelling, and many Hindi and English words have several Apatani equivalents. The translator chooses by the rest of the sentence, the dictionaries’ example sentences, tone marks when you type them, and the meanings you picked before. No AI and no network.</p>
+          <label class="check"><input type="checkbox" id="ctx-on" /> <span data-i18n="">Choose meanings from context</span></label>
+          <p class="fine" id="ctx-stats"></p>
+          <button type="button" id="ctx-forget" class="text-btn danger" data-i18n="">Forget the meanings I picked</button>
         </div>
         <div class="card">
-          <div class="section-head"><h2>On-device models</h2>
-            <p>Optional downloads that run entirely in your browser and are cached for offline use.</p></div>
-          <label class="check"><input type="checkbox" id="offline-on" /> Allow downloading on-device models</label>
+          <h3 data-i18n="">Downloads for this device</h3>
+          <p data-i18n="h.models">Optional. They run in your browser and work offline once downloaded.</p>
+          <label class="check"><input type="checkbox" id="offline-on" /> <span data-i18n="">Allow these downloads</span></label>
           <ul class="model-list">
-            <li><b>Opus-MT translation</b>: about 110 MB per language direction. Used when the browser has no built-in translator.</li>
-            <li><b>Whisper base</b> speech recognition: about 80 MB. Used when the browser cannot recognise speech itself.</li>
-            <li><b>Apatani phone recogniser</b>: about 77 MB. Needed for speaking Apatani into the translator.</li>
+            <li data-i18n="h.m1"><b>Speaking Apatani:</b> about 77 MB. Needed to speak Apatani into the translator.</li>
+            <li data-i18n="h.m2"><b>Speech recognition (Whisper):</b> about 80 MB. Used when the browser cannot recognise speech itself.</li>
+            <li data-i18n="h.m3"><b>Other languages (Opus-MT):</b> about 110 MB per direction. Used when the browser has no translator of its own. Hindi and English do not need it.</li>
           </ul>
         </div>
         <div class="card">
-          <div class="section-head"><h2>Context</h2>
-            <p>Many Apatani words share a spelling, and many English words have several Apatani equivalents. The translator chooses by the rest of the sentence: qualifiers in the dictionary (“wash, esp. clothing”), the dictionaries’ example sentences, word classes (animal, food, body…), tone marks when you type them, and the meanings you picked before. No AI and no network.</p></div>
-          <label class="check"><input type="checkbox" id="ctx-on" /> Choose meanings from context</label>
-          <p class="fine" id="ctx-stats"></p>
-          <button type="button" id="ctx-forget" class="text-btn danger">Forget the meanings I picked</button>
+          <h3 data-i18n="">AI mode (optional)</h3>
+          <p><span data-i18n="h.ai">With your own Anthropic API key, Claude checks every translation using the dictionary entries and example sentences, fixes word order and endings, and can translate languages the browser cannot. Every Apatani word it returns is checked against the dictionaries again.</span> <code id="ai-model"></code></p>
+          <form id="ai-form" class="inline-form">
+            <input type="password" id="ai-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key" data-i18n-aria="" />
+            <button type="submit" class="primary-btn" data-i18n="">Save key</button>
+          </form>
+          <label class="check"><input type="checkbox" id="ai-on" /> <span data-i18n="">Use AI mode for translations</span></label>
+          <button type="button" id="ai-remove" class="text-btn danger" data-i18n="" hidden>Remove key</button>
+          <p class="fine" data-i18n="h.aipriv"><b>Privacy:</b> the key is stored only in this browser (localStorage) and sent only to api.anthropic.com. With AI mode on, the text you translate is sent to Anthropic. Usage is billed to your key. Get a key at console.anthropic.com.</p>
         </div>
-        <div class="card wide-card">
-          <div class="section-head row-between"><div><h2>What works in this browser</h2><p>Translation and speech support for each language on this device.</p></div><button type="button" id="check-support" class="secondary-btn">Check</button></div>
+        <div class="card">
+          <div class="row-between"><h3 data-i18n="">What works in this browser</h3><button type="button" id="check-support" class="secondary-btn" data-i18n="">Check</button></div>
+          <p data-i18n="">Translation and speech support for each language on this device.</p>
           <div class="table-wrap"><table class="data-table" id="support-table"></table></div>
         </div>
-        <div class="card wide-card">
-          <div class="section-head"><h2>Sources, licences and accuracy</h2></div>
+        <div class="card wide-card" id="sources-card">
+          <h3 data-i18n="">Sources, licences and accuracy</h3>
           <div class="grammar-notes" id="sources"></div>
         </div>
       </div>
@@ -252,14 +287,20 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <p data-i18n="h.footer1"><strong>Educational, non-commercial project.</strong> Not for commercial use, and not a substitute for a fluent speaker or a professional translator.</p>
-      <p data-i18n="h.footer2"><strong>Tanw Aguñ Studio</strong> runs in your browser; nothing is sent anywhere unless you turn on AI mode or download a model. Words come from the <em>Tanw Aguñ</em> dictionary (ALDC; CC BY 4.0) and the <em>Dictionary of the Apatani Language</em> (Apatani Language Project, 2009; educational use), with older words and sentences from STEDT, P.&nbsp;T. Abraham's 1987 dictionary and 1985 grammar (CIIL) and the Tanilogy dataset, used with permission. Grammar follows Post &amp; Kanno (2013). Machine translation of Apatani is experimental: check important text with a fluent speaker.</p>
+    <div class="container">
+      <p data-i18n="h.notice"><strong>For educational, non-commercial use only.</strong>
+      This is a learning tool, not an official translation service, and it is not affiliated with the ALDC or the Apatani Language Society.
+      The dictionary data belongs to its authors and is used here under their terms.</p>
+      <p data-i18n="h.footer2">Tanw Aguñ Studio runs in your browser; nothing is sent anywhere unless you turn on AI mode, download a model or send your own recordings. Machine translation of Apatani is experimental: check important text with a fluent speaker.</p>
+      <p><a href="#settings" data-goto="settings" data-i18n="">Sources and licences</a></p>
     </div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <!-- change v when these files change, so that nobody gets a new page with an old script from the cache -->
+  <script src="js/i18n/hi.js?v=20261223"></script>
+  <script src="js/i18n/ui.js?v=20261223"></script>
   <script src="js/vendor/compromise.min.js"></script>
   <script src="js/data/lexicon.js"></script>
   <script src="js/data/dal.js"></script>
@@ -271,29 +312,28 @@
   <script src="js/data/grammar.js"></script>
   <script src="js/data/attest.js"></script>
   <script src="js/data/ap_attest.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/orthography.js"></script>
-  <script src="js/core/lexindex.js"></script>
-  <script src="js/core/context.js"></script>
-  <script src="js/core/numbers.js"></script>
-  <script src="js/core/en2ap.js"></script>
-  <script src="js/core/ap2en.js"></script>
-  <script src="js/core/hindi_load.js"></script>
-  <script src="js/core/ai.js"></script>
-  <script src="js/i18n/languages.js"></script>
-  <script src="js/i18n/hi.js"></script>
-  <script src="js/i18n/ui.js"></script>
-  <script src="js/speech/ml.js"></script>
-  <script src="js/core/pivot.js"></script>
-  <script src="js/tts.js"></script>
-  <script src="js/speech/apatani_tts.js"></script>
-  <script src="js/speech/browser_speech.js"></script>
-  <script src="js/speech/apatani_stt.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/train/prompts.js"></script>
-  <script src="js/train/words.js"></script>
-  <script src="js/train/config.js"></script>
-  <script src="js/train/zip.js"></script>
-  <script src="js/train/train.js"></script>
+  <script src="js/data/topics.js"></script>
+  <script src="js/storage.js?v=20261223"></script>
+  <script src="js/orthography.js?v=20261223"></script>
+  <script src="js/core/lexindex.js?v=20261223"></script>
+  <script src="js/core/context.js?v=20261223"></script>
+  <script src="js/core/numbers.js?v=20261223"></script>
+  <script src="js/core/en2ap.js?v=20261223"></script>
+  <script src="js/core/ap2en.js?v=20261223"></script>
+  <script src="js/core/hindi_load.js?v=20261223"></script>
+  <script src="js/core/ai.js?v=20261223"></script>
+  <script src="js/i18n/languages.js?v=20261223"></script>
+  <script src="js/speech/ml.js?v=20261223"></script>
+  <script src="js/core/pivot.js?v=20261223"></script>
+  <script src="js/tts.js?v=20261223"></script>
+  <script src="js/speech/apatani_tts.js?v=20261223"></script>
+  <script src="js/speech/browser_speech.js?v=20261223"></script>
+  <script src="js/speech/apatani_stt.js?v=20261223"></script>
+  <script src="js/app.js?v=20261223"></script>
+  <script src="js/train/prompts.js?v=20261223"></script>
+  <script src="js/train/words.js?v=20261223"></script>
+  <script src="js/train/config.js?v=20261223"></script>
+  <script src="js/train/zip.js?v=20261223"></script>
+  <script src="js/train/train.js?v=20261223"></script>
 </body>
 </html>

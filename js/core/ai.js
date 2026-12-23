@@ -200,7 +200,7 @@
     additionalProperties: false
   };
 
-  const NOTE = { kept: "No Apatani word found, Hindi word kept: ", approx: "Nearest dictionary word used for: ", nearest: "Read as the nearest spelling: ", unknown: "Not recognised: ", inferred: "Some words were built by rule" };
+  const NOTE = { kept: "No Apatani word found, Hindi word kept: ", approx: "Nearest dictionary word used for: ", nearest: "Read as the nearest spelling: ", unknown: "Not recognised: ", inferred: "Some words were built by rule", context: "Meaning chosen from the rest of the sentence: ", loans: "Kept as English loanwords: " };
   // English meanings of the draft's words, to look up examples for a Hindi sentence
   const lemmas = (draft) => ((draft && draft.words) || []).map((w) => w.enLemma || (w.hi && w.choices && w.choices[0] ? String(w.choices[0].e).split(/[;,(]/)[0] : w.lemma)).filter(Boolean).join(" ");
 

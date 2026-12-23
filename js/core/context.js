@@ -162,6 +162,8 @@
     try { MEM = (root.localStorage && JSON.parse(root.localStorage.getItem(MKEY))) || {}; } catch (e) { MEM = {}; }
     return MEM;
   }
+  /** What a pick is filed under: the English stem, or the Hindi word itself when the word was looked up in Hindi. */
+  const pickKey = (w) => (/[\u0900-\u097F]/.test(w || "") ? String(w).normalize("NFC").trim() : stem(w));
   /** Remember that `word` meant `entry` next to these context words. */
   function remember(dir, word, entry, ctxWords) {
     const m = mem(), k = dir + ":" + word;
@@ -177,7 +179,16 @@
     const r = list.find((x) => x.a === entry.a && x.e === entry.e);
     if (!r) return null;
     const shared = r.c.filter((w) => ctxWords.has(w));
-    return { s: shared.length ? 30 + shared.length * 2 : 12, shared };
+    // in the same company the pick decides, elsewhere it is only a nudge; one made without any other words is a general choice
+    const same = shared.length > 0 || !r.c.length;
+    return { s: same ? 60 + shared.length * 2 : 12, shared, same };
+  }
+  /** The choice picked before for this word in a sentence like this one, if there is one. */
+  function picked(dir, word, choices, ctxWords) {
+    if (!enabled || !mem()[dir + ":" + pickKey(word)]) return null;
+    let best = null;
+    (choices || []).forEach((c) => { const m = memoryScore(dir, pickKey(word), c, ctxWords); if (m && m.same && (!best || m.s > best.s)) best = { c, s: m.s }; });
+    return best && best.c;
   }
 
   // ------------------------------------------------------------------ English -> Apatani
@@ -199,6 +210,9 @@
     if (!ctx || !enabled) return null;
     const self = stem(lemma);
     const others = [...ctx.words.keys()].filter((w) => w !== self && !self.split(" ").includes(w));
+    // a meaning picked before comes first, whatever kind of entry it is
+    const mm = memoryScore("en", self, rec.e, new Set(others));
+    if (mm && mm.same) return { bonus: mm.s, why: mm.shared.length ? `you chose it before with “${mm.shared.slice(0, 3).join("”, “")}”` : "you chose it before", picked: true };
     if (!others.length) return null;
     let bonus = 0; const why = [];
     // a phrase found through its head word ("make dirty" for "make") is another meaning, unless
@@ -223,8 +237,7 @@
     const ex = exampleScore(rec.e.id, new Map(others.map((w) => [w, ctx.words.get(w)])), null);
     if (ex.s >= W.enExMin) { bonus += Math.min(W.enExCap, ex.s * W.enEx); why.push(`used with “${ex.hits.slice(0, 3).join("”, “")}” in dictionary examples`); }
     // 4. remembered choice
-    const mm = memoryScore("en", self, rec.e, new Set(others));
-    if (mm) { bonus += mm.s; why.push(mm.shared.length ? `you chose it before with “${mm.shared.slice(0, 3).join("”, “")}”` : "you chose it before"); }
+    if (mm) { bonus += mm.s; why.push("you chose it before"); }
     return bonus ? { bonus, why: why.join("; ") } : null;
   }
 
@@ -326,10 +339,11 @@
         const base = it._base || (it._base = it);
         // only other meanings of the same root with the same suffixes: grammar stays decided by grammar
         const root0 = L.loose(base.entry.a), suf0 = sufKey(base);
-        const pool = [base].concat((base.alts || []).filter((a) => a.kind === "lex" && a.entry && a.score >= base.score - W.window &&
-          (!W.sameRoot || (L.loose(a.entry.a) === root0 && sufKey(a) === suf0))));
+        const chose = (a) => !!(mem()["ap:" + root0] || []).find((r) => r.a === a.entry.a && r.e === a.entry.e);
+        const pool = [base].concat((base.alts || []).filter((a) => a.kind === "lex" && a.entry && (a.score >= base.score - W.window || chose(a)) &&
+          (!W.sameRoot || (L.loose(a.entry.a) === root0 && (sufKey(a) === suf0 || chose(a))))));
         const meanings = new Set(pool.map((a) => meaningKey(a.entry)));
-        if (meanings.size < 2) return;
+        if (meanings.size < 2 && !pool.some(chose)) return;
         const ctx = apContext(items, i);
         let best = null;
         for (const a of pool) {
@@ -357,7 +371,7 @@
     W, setWeights: (o) => Object.assign(W, o),
     stem, isContent, words, qualifiers, classes, fit,
     enContext, enBonus, disambiguateAp, apContext, apBonus, glossWords,
-    remember, forget, memory: () => mem(),
+    remember, forget, picked, pickKey, memory: () => mem(),
     ready: () => dataOk,
     stats: () => ({ examples: NEX, entries: Object.keys(BY).length, classes: S ? Object.keys(S.w).length : 0 }),
     setEnabled: (on) => { enabled = !!on; },

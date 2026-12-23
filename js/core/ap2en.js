@@ -1001,10 +1001,9 @@
     if (!it) return "?";
     if (it.kind === "lex") {
       const g = GLOSS_PREF[L.toneKey(it.entry.a || "")] || L.shortGloss(it.entry);
-      const s = (it.sufs || []).map((x) => x.g).join("-");
-      return s ? g + "-" + s.replace(/ /g, "_") : g;
+      return [g].concat((it.sufs || []).map((x) => x.g)).join(" + ");
     }
-    if (it.fw) return (it.fw.en || it.fw.form) + ((it.sufs || []).length ? "-" + it.sufs.map((x) => x.g).join("-") : "");
+    if (it.fw) return [it.fw.en || it.fw.form].concat((it.sufs || []).map((x) => x.g)).join(" + ");
     if (it.kind === "num") return String(it.value);
     if (it.kind === "name") return it.word;
     if (it.kind === "unknown") return "⟨?⟩";
@@ -1075,10 +1074,10 @@
     result.coverage = content.length ? 1 - unk.length / content.length : 1;
     const apx = content.filter((w) => w.approx);
     result.approx = apx.map((w) => ({ ap: w.ap, via: w.approx.via, en: w.en }));
-    if (apx.length) result.notes.push("Not in the dictionaries, read as the nearest spelling (marked ≈): " + [...new Set(apx.map((w) => `${w.ap} → ${w.approx.via}`))].join(", ") + ". Check these with a speaker.");
-    if (unk.length) result.notes.push("Not recognised: " + [...new Set(result.unknown)].join(", ") + ". Shown as they are, in ⟨brackets⟩.");
+    if (apx.length) result.notes.push({ id: "nearest", words: [...new Set(apx.map((w) => `${w.ap} → ${w.approx.via}`))] });
+    if (unk.length) result.notes.push({ id: "unknown", words: [...new Set(result.unknown)] });
     const byCtx = content.filter((w) => w.ctxChanged);
-    if (byCtx.length) result.notes.push("Meaning chosen from the rest of the sentence: " + byCtx.map((w) => `${w.ap} = ${w.en} (not ${w.ctxChanged}): ${w.ctx}`).join("; ") + ". Tap ▾ on a word to pick another meaning.");
+    if (byCtx.length) result.notes.push({ id: "context", words: [...new Set(byCtx.map((w) => `${w.ap} = ${w.en}`))] });
     return result;
   }
 

@@ -9,6 +9,7 @@
 (function (root) {
   "use strict";
   const FILES = ["js/data/hi_vocab.js", "js/data/hi_gloss.js", "js/data/hi_examples.js", "js/data/hi_attest.js", "js/core/hindi.js", "js/core/hi2ap.js", "js/core/ap2hi.js"];
+  const V = "?v=20261223"; // with the engines above, as in index.html
   let p = null;
   const ready = () => !!(root.ApataniHi2Ap && root.ApataniAp2Hi);
   function load() {
@@ -16,7 +17,7 @@
     if (!p) {
       p = Promise.all(FILES.map((src) => new Promise((resolve, reject) => {
         const s = document.createElement("script");
-        s.src = src; s.async = false; // run in this order
+        s.src = src + (/^js\/core\//.test(src) ? V : ""); s.async = false; // run in this order
         s.onload = resolve;
         s.onerror = () => { s.remove(); reject(new Error("Could not load the Hindi words (" + src + "). Check the connection and try again.")); };
         document.head.appendChild(s);

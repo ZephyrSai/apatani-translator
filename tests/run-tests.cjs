@@ -180,6 +180,49 @@ for (const s of ["मैं घर जा रहा हूँ।", "बच्च
   const missing = [...new Set(used)].filter((x) => /[a-z]{3}/i.test(x) && !hi.includes(JSON.stringify(x).slice(1, -1).replace(/\\\\/g, "\\")));
   if (!missing.length) pass++; else { fail++; console.log("FAIL no Hindi text for: " + missing.join(" | ")); } }
 
+// …and so do the page's own markup, the word labels, the grammar tables, the phrase notes and the topics
+{ const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), box = { window: {} };
+  for (const f of ["js/i18n/hi.js", "js/data/topics.js", "js/data/grammar.js"]) new Function("window", "globalThis", read(f)).call(box.window, box.window, box.window);
+  const HI = box.window.APATANI_UI_HI, TOPICS = box.window.APATANI_TOPICS, GR = box.window.APATANI_GRAMMAR, app = read("js/app.js"), html = read("index.html");
+  const un = (x) => x.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim(), keys = [];
+  for (const m of html.matchAll(/<(\w+)[^>]*?\sdata-i18n="([^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)) keys.push(m[2] || un(m[3]));
+  for (const m of html.matchAll(/<[^>]*\sdata-i18n-(?:ph|title|aria)="[^>]*>/g)) for (const [d, at] of [["ph", "placeholder"], ["title", "title"], ["aria", "aria-label"]])
+    if (m[0].includes(`data-i18n-${d}=`)) keys.push(un((m[0].match(new RegExp(`\\s${at}="([^"]*)"`)) || [])[1] || "?" + m[0]));
+  for (const name of ["SRC_LABEL", "MARKS", "POS", "PN"]) keys.push(...[...app.match(new RegExp(`const ${name} = \\{[\\s\\S]*?\\};`))[0].matchAll(/(?:: |, )"([^"]{2,})"(?!:)/g)].map((m) => m[1]));
+  keys.push(...TOPICS.map((x) => x.id), ...GR.phrasebook.map((x) => x.category), ...GR.phrasebook.map((x) => x.note).filter((x) => x && !/^(PK|DAL): \S+ [^.]*[?.]$/.test(x)),
+    ...GR.suffixes.map((x) => x.gloss), ...GR.classifiers.map((x) => x.gloss), ...GR.alphabet.map((x) => x.gloss));
+  const missing = [...new Set(keys)].filter((k) => k && /[a-z]{3}/i.test(k) && HI[k] == null);
+  if (keys.length > 200 && !missing.length) pass++; else { fail++; console.log(`FAIL no Hindi text (of ${keys.length}) for: ` + missing.join(" | ")); }
+  // every word of a topic is in the dictionary with that meaning
+  const lost = TOPICS.flatMap((x) => x.words.filter(([a, g]) => !(L.ap(a) || []).some((e) => e.a === a && new RegExp("\\b" + g + "\\b", "i").test(e.e))).map(([a, g]) => `${x.id}: ${a} (${g})`));
+  if (!lost.length) pass++; else { fail++; console.log("FAIL topic words not in the dictionary: " + lost.join(" | ")); } }
+// The page's own scripts and styles all carry one version, the same one the Hindi loader uses
+{ const v = [...fs.readFileSync(path.join(__dirname, "../index.html"), "utf8").matchAll(/(?:src|href)="((?:js\/(?!data\/|vendor\/)|css\/)[^"]+)"/g)].map((m) => m[1].split("?v=")[1]);
+  v.push((fs.readFileSync(path.join(__dirname, "../js/core/hindi_load.js"), "utf8").match(/\?v=(\d+)/) || [])[1]);
+  if (v.length > 20 && v[0] && new Set(v).size === 1) pass++; else { fail++; console.log("FAIL versions differ in index.html / hindi_load.js: " + [...new Set(v)].join(", ")); } }
+// Picking another meaning in the word card changes the sentence, in every direction
+{ const X = c.ApataniContext, res = [];
+  for (const [E, dir, s] of [[HA, "en", "मेरे पिता आज खेत में काम कर रहे हैं"], [HA, "en", "मुझे पानी दो"], [EN, "en", "The children are playing in the field."], [EN, "en", "Give me water."], [c.ApataniAp2En, "ap", "Qo swlo apiñ dwdu."], [AH, "ap", "Ata laji dwdo."]]) {
+    X.forget();
+    const first = E.translate(s, raw);
+    first.words.forEach((w, i) => (w.choices || []).forEach((ch, k) => {
+      if (dir === "en" ? !k : w.entry && ch.a === w.entry.a && ch.e === w.entry.e) return;
+      const others = first.words.filter((x) => x !== w);
+      X.forget();
+      X.remember(dir, dir === "en" ? X.pickKey(w.lemma || w.en) : w.key, { a: ch.a, e: ch.e }, dir === "en" ? X.words(others.map((x) => (E === HA ? x.lemma : x.en) || "").join(" ")) : X.words(others.map((x) => x.en || "").join(" ")).concat(others.map((x) => x.key).filter(Boolean)));
+      const n = E.translate(s, raw).words[i] || {}, got = dir === "en" ? (n.choices || [])[0] : n.entry;
+      res.push(got && got.a === ch.a && (dir === "en" || got.e === ch.e) ? "" : `${s}: ${w.ap} → ${ch.a}`);
+    }));
+  }
+  X.forget();
+  const bad = res.filter(Boolean);
+  if (res.length > 40 && !bad.length) pass++; else { fail++; console.log(`FAIL picked meaning ignored (${bad.length} of ${res.length}): ` + bad.slice(0, 5).join(" | ")); } }
+// A dictionary entry shows its own meaning, not the one preferred inside sentences (ata "aunt" had said "elder brother")
+for (const [a, en, want] of [["ata", /aunt/, /चाची|मौसी|बुआ/], ["apu", /arrow/, /तीर/], ["abba", /father/, /पिता/]]) {
+  const e = (L.ap(a) || []).find((x) => en.test(x.e)), m = e && AH.meaning(e, "", true), hi = m ? m.all.join(", ") : "(none)";
+  if (want.test(hi)) pass++; else { fail++; console.log(`FAIL dictionary meaning  ${a} → ${hi}`); }
+}
+
 // Dictionary coverage on a broader English sentence list.
 const S = fs.readFileSync(path.join(__dirname, "sentences_en.txt"), "utf8").split("\n").filter(Boolean);
 let cov = 0;

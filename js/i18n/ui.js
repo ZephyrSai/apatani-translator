@@ -71,6 +71,7 @@
     const b = e.target.closest("[data-ui]");
     if (b) set(b.dataset.ui);
   });
+  // loaded right after the page's own markup, so the page is in the right language while the dictionaries load
+  apply();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => apply());
-  else apply();
 })();

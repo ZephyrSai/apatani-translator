@@ -51,16 +51,19 @@
   const N1 = (hi, tag) => ({ hi: [].concat(hi), tag });
   const OWN = new Map(Object.entries({
     "miyu": N1("आदमी", "m"), "yasañ": N1("लकड़ी", "f"), "hwla": N1("ऐसा", "d"), "bije": N1("बाँस", "m"), "apu": N1("फूल", "m"), "bwsi": N1("गीत", "m"), "haa": N1("पर", "d"), "axaa": N1("बूढ़ा", "a"),
-    "heñ": N1(["सोचना", "लगना"], "v"), "eñdi": N1("धान", "m"), "buu": N1("रखना", "v"), "bunañ": N1("चाहना", "v"), "tanw": N1("अपातानी", "m"), "tanw aguñ": N1("अपातानी", "f"), "aber": N1("कुछ", "d"), "milo": N1(["पति", "आदमी"], "m"), "ata": N1("बड़ा भाई", "m")
+    "heñ": N1(["सोचना", "लगना"], "v"), "eñdi": N1("धान", "m"), "buu": N1("रखना", "v"), "bunañ": N1("चाहना", "v"), "tanw": N1("अपातानी", "m"), "tanw aguñ": N1("अपातानी", "f"), "aber": N1("कुछ", "d"), "milo": N1(["पति", "आदमी"], "m"), "ata": N1(["दीदी", "बुआ"], "f")
   }).map(([a, b]) => [L.toneKey(a), b]));
   const POSOF = { m: "n", f: "n", mp: "n", fp: "n", a: "a", v: "v", d: "d", x: "x" };
   const memo = new Map();
-  /** { hi, pos: n a v d x, g, pl, lx } for a dictionary entry; want = the part of speech the sentence needs */
+  /**
+   * { hi, pos: n a v d x, g, pl, lx } for a dictionary entry; want = the part of speech the sentence needs.
+   * listed: the meaning of this very entry, for the dictionary; without it, the everyday use of the word (OWN).
+   */
   const VERBS_OF = { sing: "गाना", open: "खोलना", "lay an egg": "अंडा देना", bring: "लाना", want: "चाहना", listen: "सुनना", ripen: "पकना", wash: "धोना", catch: "पकड़ना" };
-  function meaning(e, want) {
-    const id = L.toneKey(e.a) + "|" + e.p + "|" + e.e + "|" + (want || ""); if (memo.has(id) && GL) return memo.get(id);
+  function meaning(e, want, listed) {
+    const id = L.toneKey(e.a) + "|" + e.p + "|" + e.e + "|" + (want || "") + (listed ? "|=" : ""); if (memo.has(id) && GL) return memo.get(id);
     const g = L.glossOf(e), order = [...new Set([PKEY[e.p] || "o", want === "a" ? "adj" : want === "d" ? "adv" : want, "v", "n", "adj", "adv", "o"])].filter(Boolean);
-    let m = OWN.get(L.toneKey(e.a)) || null;
+    let m = !listed && OWN.get(L.toneKey(e.a)) || null;
     if (m && /^(?:male|man|boy)\b/.test(e.e) && m.hi[0] === "पति") m = { hi: ["पुरुष", "आदमी"], tag: "m" };
     if (!m) for (const p of order) { m = gl().get(g + "|" + p); if (m) break; }
     if ((want === "v" || e.p === "v") && VERBS_OF[g] && e.e === g) m = { hi: [VERBS_OF[g]], tag: "v" };

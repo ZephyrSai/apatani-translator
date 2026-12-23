@@ -643,7 +643,9 @@
   const carry = (w) => (w ? { ctx: w.ctx, ctxChanged: w.ctxChanged, lemma: w.lemma, choices: w.choices, approx: w.approx } : {});
   /** Other Apatani words for this English word, for the "other meanings" menu. */
   function choicesOf(lemma, pos) {
-    return L.en(lemma, pos, CTX).slice(0, 6).map((c) => ({ a: c.a, e: c.entry.e, sense: c.sense, src: c.src }));
+    // only words that can stand in the same place: a verb is not swapped for a noun
+    const fits = (p) => p === pos || pos === "v" && p === "adj" || pos === "adj" && p === "v";
+    return L.en(lemma, pos, CTX).filter((c, i) => !i || fits(c.entry.p)).slice(0, 6).map((c) => ({ a: c.a, e: c.entry.e, sense: c.sense, src: c.src }));
   }
 
   // ------------------------------------------------------------------ lexical choice
@@ -653,7 +655,7 @@
 
   // Words from extra sources (local data awaiting permission) are used only after everything built
   // from Tanw Aguñ and DAL: direct entries, loans, verb + -nwñ. allowX switches them on.
-  const isX = (b) => !!(b && b.entry && b.entry.extra);
+  const isX = (b) => !!(b && b.entry && b.entry.extra && !b.picked);
   function lexNoun0(head, allowX) {
     const tok = head.tok, lemma = head.lemma;
     if (!tok) return null;
@@ -690,7 +692,7 @@
       const br = BRIDGE[l + "|v"];
       if (br && !L.PREFER[l + "|v"] && !allowX) return W(br[0], l, "DAL", "verb", br[1]);
       const b = L.best(l, "v", CTX);
-      if (b && isX(b) === !!allowX && (b.entry.p === "v" || b.exact)) return W(b.a, l, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "v"), au: b.entry.au, alts: L.en(l, "v", CTX).slice(1, 4).map((c) => c.a) });
+      if (b && isX(b) === !!allowX && (b.entry.p === "v" || b.exact || b.picked)) return W(b.a, l, b.src, "verb", b.sense, { ctx: b.ctxWhy, ctxChanged: b.ctxChanged, lemma: l, choices: choicesOf(l, "v"), au: b.entry.au, alts: L.en(l, "v", CTX).slice(1, 4).map((c) => c.a) });
     }
     // light verb: "do X" with a noun ("work" -> work + do)
     const n = L.best(lemma, "n", CTX);
@@ -814,6 +816,7 @@
   function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
   // ------------------------------------------------------------------ generation helpers
+  const POSS_EN = { "1sg": "my", "2sg": "your", "3sg": "his / her", "1pl": "our", "1pl.incl": "our", "1pl.excl": "our", "2pl": "your", "3pl": "their", "1du": "our", "2du": "your", "3du": "their" };
   function pronForm(p, c) {
     const P = G.pronouns[p];
     if (!P) return null;
@@ -967,7 +970,7 @@
     if (np.poss) {
       if (np.poss.own && np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), "own", "grammar", "poss", "speakers mostly say 'my', 'your', 'his' for one's own (DAL: Qwmi nwka tarw mi … bifa pe 'Give me your cloth …')"));
       else if (np.poss.own) out.push(W("ato", "own", "DAL", "poss", "ato 'own' (DAL: Ato abi-tarw mi gwto 'Wear your own clothes!')"));
-      else if (np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), "(" + np.poss.pron + " possessor)", "grammar", "poss"));
+      else if (np.poss.pron) out.push(W(pronForm(np.poss.pron, "gen"), POSS_EN[np.poss.pron] || "(whose)", "grammar", "poss"));
       else if (np.poss.np) { out.push(...genNP(np.poss.np, null, ctx)); out.push(W("ka", "'s", "grammar", "gen")); }
     }
     if (np.of) { out.push(...genNP(np.of, null, ctx)); out.push(W("ka", "of", "grammar", "gen")); }
@@ -1582,13 +1585,13 @@
     result.coverage = content.length ? 1 - unk.length / content.length : 1;
     const apx = content.filter((w) => w.approx);
     result.approx = apx.map((w) => ({ en: w.en, via: w.approx.via, rel: w.approx.rel, ap: w.ap }));
-    if (apx.length) result.notes.push("Approximated with the nearest dictionary word (marked ≈): " + [...new Set(apx.map((w) => `${w.en} → ${w.approx.via}`))].join(", ") + ".");
+    if (apx.length) result.notes.push({ id: "approx", words: [...new Set(apx.map((w) => `${w.en} → ${w.approx.via}`))] });
     const byCtx = content.filter((w) => w.ctxChanged);
-    if (byCtx.length) result.notes.push("Chosen from the rest of the sentence: " + byCtx.map((w) => `${w.en} → ${w.ap.split(" ")[0]} (not ${w.ctxChanged}): ${w.ctx}`).join("; ") + ". Tap ▾ on a word to pick another meaning.");
+    if (byCtx.length) result.notes.push({ id: "context", words: [...new Set(byCtx.map((w) => `${w.en} → ${w.ap.split(" ")[0]}`))] });
     const loans = content.filter((w) => w.src === "loan").map((w) => w.en);
-    if (loans.length) result.notes.push("Kept as English loanwords: " + [...new Set(loans)].join(", ") + ".");
-    if (unk.length) result.notes.push("Not found in the dictionaries: " + [...new Set(result.unknown)].join(", ") + ". Shown in ⟨brackets⟩.");
-    if (content.some((w) => w.inferred || w.src === "inferred")) result.notes.push("Some forms are built by rule and are not attested; they are marked 'inferred'.");
+    if (loans.length) result.notes.push({ id: "loans", words: [...new Set(loans)] });
+    if (unk.length) result.notes.push({ id: "unknown", words: [...new Set(result.unknown)] });
+    if (content.some((w) => w.inferred || w.src === "inferred")) result.notes.push({ id: "inferred", words: [] });
     return result;
   }
 
