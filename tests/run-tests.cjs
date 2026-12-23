@@ -223,6 +223,25 @@ for (const [a, en, want] of [["ata", /aunt/, /चाची|मौसी|बु�
   if (want.test(hi)) pass++; else { fail++; console.log(`FAIL dictionary meaning  ${a} → ${hi}`); }
 }
 
+// Hindi typed in English letters (js/core/hinglish.js)
+{ const G = c.ApataniHinglish, H = c.ApataniHindi, eq = (w) => H.key(w).replace(/^वो$/, "वह"), W = (x) => x.replace(/[।?!,.…-]/g, " ").split(/\s+/).filter(Boolean);
+  const want = (name, ok, got) => { if (ok) pass++; else { fail++; console.log(`FAIL hinglish ${name} → ${got}`); } };
+  const rows = fs.readFileSync(path.join(__dirname, "hinglish.tsv"), "utf8").split("\n").filter((l) => l && l[0] !== "#").map((l) => l.split("\t"));
+  let ok = 0, n = 0; rows.forEach(([a, b]) => { const x = W(G.read(a).text), y = W(b); n += y.length; y.forEach((w, i) => { if (x[i] && eq(x[i]) === eq(w)) ok++; }); });
+  want("words read right", ok / n >= 0.98, (100 * ok / n).toFixed(1) + "%");
+  const read = (s, o) => G.read(s, o).text;
+  for (const [s, hi] of [["main ghar me hu", "मैं घर में हूँ"], ["kl nhi aaunga", "कल नहीं आऊँगा"], ["gharme koi nahi hai", "घर में कोई नहीं है"], ["khana kha liya?", "खाना खा लिया?"], ["kaam hogya.", "काम हो गया।"], ["mera मोबाइल kho gaya", "मेरा मोबाइल खो गया"], ["aap kaise hai", "आप कैसे हैं"], ["2 bje aana", "2 बजे आना"]]) want(s, read(s) === hi, read(s));
+  const other = G.read("ek kam karo"), key = other.words[1].key;
+  want("a chosen reading is used", read("ek kam karo", { picks: new Map([[key, "कम"]]) }) === "एक कम करो", read("ek kam karo", { picks: new Map([[key, "कम"]]) }));
+  want("a name as typed, anywhere", read("mera dost Tadu hai", { picks: new Map([["* tadu", "Tadu"]]) }) === "मेरा दोस्त Tadu है", read("mera dost Tadu hai", { picks: new Map([["* tadu", "Tadu"]]) }));
+  const r = G.read("mera phone charge kar do"), t = G.asTyped(HA.translate(r.text), r);
+  want("kept words as typed", /phone/.test(t.text) && /charge/.test(t.text) && /फ़ोन/.test(t.say) && t.keptWords.join() === "phone,charge", t.text + " / " + t.say);
+  const english = fs.readFileSync(path.join(__dirname, "hinglish_english.txt"), "utf8").split("\n").concat(fs.readFileSync(path.join(__dirname, "sentences_en.txt"), "utf8").split("\n")).filter(Boolean);
+  const wrongEn = english.filter((s) => G.guess(s) === "hi"); want("English taken for Hindi", !wrongEn.length, wrongEn.slice(0, 3).join(" | "));
+  const wrongHi = rows.filter(([a]) => G.guess(a) === "en"); want("Hindi taken for English", !wrongHi.length, wrongHi.slice(0, 3).join(" | "));
+  const ap = HA.examples().flatMap((e) => e.alts).filter((s) => G.surely(s.normalize("NFD").replace(/[\u0300-\u036f']/g, ""))); want("Apatani taken for Hindi", !ap.length, ap.slice(0, 3).join(" | "));
+}
+
 // Dictionary coverage on a broader English sentence list.
 const S = fs.readFileSync(path.join(__dirname, "sentences_en.txt"), "utf8").split("\n").filter(Boolean);
 let cov = 0;

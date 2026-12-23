@@ -2,6 +2,7 @@
 //   ApataniHindi.key(word)        spelling-insensitive key: बाज़ार = बाजार, गये = गए, हिन्दी = हिंदी, हाँ = हां
 //   ApataniHindi.forms(word)      every reading of a written word: [{lx, f, g, n, p, obl}]
 //   ApataniHindi.phrase(keys, i)  the longest dictionary phrase starting at a word (धान का खेत)
+//   ApataniHindi.written()        every form as it is written: key -> word
 //   ApataniHindi.noun/adj/conj    written forms for a sentence: noun(lx, {n, obl}), conj(stem, form, agreement)
 // Words: js/data/hi_vocab.js (everyday words, by hand) and js/data/hi_gloss.js (every dictionary meaning
 // in Hindi, loaded only when Hindi is used).
@@ -129,7 +130,7 @@
 
   // ------------------------------------------------------------------ lexicon
   // Lexeme: { hi, pos: n|a|v|d|x, g, mi, pl, vt: vi|vt|vd, en: [English keys], gl: [{ k: "gloss|pos", r }], hand }
-  let LEX = null, FORM = null, MWE = null, CONJ = null, BYHI = null, glossLoaded = false;
+  let LEX = null, SURF = null, FORM = null, MWE = null, CONJ = null, BYHI = null, glossLoaded = false;
 
   function build() {
     LEX = []; BYHI = new Map(); glossLoaded = !!root.APATANI_HI_GLOSS;
@@ -147,12 +148,13 @@
       o.en = o.en || []; LEX.push(o); BYHI.set(k, o); return o;
     };
     const V = root.APATANI_HI_VOCAB || {};
-    for (const tag in V) {
-      V[tag].split(/;|\n/).map((s) => s.trim()).filter(Boolean).forEach((row) => {
+    for (const tag0 in V) {
+      const tag = tag0.replace("_en", ""), loan = tag !== tag0;
+      V[tag0].split(/;|\n/).map((s) => s.trim()).filter(Boolean).forEach((row) => {
         const i = row.indexOf("="); if (i < 0) return;
         const en = row.slice(i + 1).split(",").map((s) => s.trim()).filter(Boolean);
         row.slice(0, i).split("/").forEach((hi) => {
-          const o = { hi: hi.trim().normalize("NFC"), en: en.slice(), hand: true, keep: !en.length };
+          const o = { hi: hi.trim().normalize("NFC"), en: en.slice(), hand: true, keep: !en.length }; if (loan) o.loan = true;
           if (/^(?:m|mi|mp|f|fp)$/.test(tag)) Object.assign(o, { pos: "n", g: tag[0], mi: tag === "mi", pl: tag[1] === "p" });
           else if (tag[0] === "v") Object.assign(o, { pos: "v", vt: tag });
           else o.pos = tag;
@@ -180,8 +182,8 @@
   }
 
   function index() {
-    FORM = new Map(); MWE = new Map(); CONJ = new Map();
-    const put = (w, o) => { const k = key(w); let l = FORM.get(k); if (!l) FORM.set(k, (l = [])); l.push(o); };
+    FORM = new Map(); MWE = new Map(); CONJ = new Map(); SURF = new Map();
+    const put = (w, o) => { const k = key(w); let l = FORM.get(k); if (!l) { FORM.set(k, (l = [])); SURF.set(k, w); } l.push(o); };
     LEX.forEach((lx) => {
       const ws = lx.hi.split(" ");
       if (lx.pos === "v") {
@@ -305,6 +307,6 @@
 
   root.ApataniHindi = {
     key, stemKey, isDeva, noun, adj, conj, be, perf, subj, forms, addVerb, phrase, conjunct, find, number, numWord, ordWord, ORD, NUM, digits, NAME, NAME_LA, toDeva,
-    lexemes: () => { ready(); return LEX; }, reload: () => { LEX = null; }, hasGloss: () => !!root.APATANI_HI_GLOSS
+    lexemes: () => { ready(); return LEX; }, written: () => { ready(); return SURF; }, reload: () => { LEX = null; }, hasGloss: () => !!root.APATANI_HI_GLOSS
   };
 })(typeof window !== "undefined" ? window : globalThis);

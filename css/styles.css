@@ -154,7 +154,21 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 #src-input.long { font-size: 1.1rem; }
 .sheet:focus-within:has(#src-input:focus) { border-color: var(--line-strong); }
 #clear-input-btn { position: absolute; right: -8px; top: -6px; }
+/* Hindi typed in English letters: how it was read, each word a button */
+.read-as { margin: 2px 0 14px; padding: 10px 12px 10px; background: var(--surface-2); border-radius: 12px; }
+.read-as p { margin: 0; }
+.read-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.read-line { font-size: 1.12rem; line-height: 2.1; }
+.rw { border: 0; background: none; padding: 7px 3px; margin: 0 -1px; font: inherit; line-height: 1.4; color: inherit; border-radius: 8px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.rw:hover, .rw.open { background: var(--ap-soft); }
+.rw.guess { text-decoration: underline dotted var(--amber); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.text-btn { border: 0; background: none; padding: 6px 2px; font: inherit; font-weight: 600; color: var(--ap); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.read-tips { font-size: 0.88rem; color: var(--muted); }
+.read-tips summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.read-tips ul { margin: 4px 0 4px; padding-left: 18px; display: grid; gap: 6px; }
+.wc-head .wc-read { font-family: var(--font-sans); font-size: 1.05rem; line-height: 1.4; color: var(--text); margin-bottom: 8px; }
 .pane-tools, .out-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.out-icons { display: flex; margin-left: auto; } /* wraps as one group */
 .pane-tools .primary-btn { margin-left: auto; }
 .hint-text { font-size: 0.86rem; color: var(--muted); }
 .example-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -429,8 +443,10 @@ code { font-family: var(--font-mono); font-size: 0.86em; background: var(--surfa
   .out-main { font-size: 1.5rem; }
   .out-main.deva { font-size: 1.4rem; }
   .out-tools { gap: 4px; }
-  .out-tools .speak-btn { padding-inline: 14px 16px; }
+  .out-tools .speak-btn { padding-inline: 12px 14px; }
+  .out-tools .tool-btn { padding-inline: 10px; }
   .icon-btn { width: 44px; height: 44px; }
+  .out-icons .icon-btn { width: 36px; }
   .card { padding: 16px; }
   .learn-note { padding-inline: 16px; }
   .phrase-group { padding: 16px 16px 4px; }

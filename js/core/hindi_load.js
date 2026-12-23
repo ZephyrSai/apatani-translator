@@ -9,7 +9,7 @@
 (function (root) {
   "use strict";
   const FILES = ["js/data/hi_vocab.js", "js/data/hi_gloss.js", "js/data/hi_examples.js", "js/data/hi_attest.js", "js/core/hindi.js", "js/core/hi2ap.js", "js/core/ap2hi.js"];
-  const V = "?v=20261223"; // with the engines above, as in index.html
+  const V = "?v=20261224"; // with the engines above, as in index.html
   let p = null;
   const ready = () => !!(root.ApataniHi2Ap && root.ApataniAp2Hi);
   function load() {

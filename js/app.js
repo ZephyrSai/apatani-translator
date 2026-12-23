@@ -36,7 +36,7 @@
   const srcIsAp = () => !prefs.toApatani;
 
   // ---------- Hindi: its own engines, loaded when Hindi is first used ----------
-  const HL = window.ApataniHindiLoad;
+  const HL = window.ApataniHindiLoad, HG = window.ApataniHinglish;
   const isDeva = (s) => /[\u0900-\u097F]/.test(String(s || ""));
   const wantsHindi = () => prefs.otherLang === "hi" || UI.lang() === "hi";
   /** The Hindi meaning of a dictionary entry, once the Hindi words are loaded. */
@@ -57,9 +57,7 @@
     unknown: "Not recognised: {w}. Shown as they are, in ⟨brackets⟩.",
     context: "Meaning chosen from the rest of the sentence: {w}. Tap the word to pick another.",
     loans: "English words that Apatani speakers use as they are: {w}.",
-    asHindi: "This was read as Hindi and translated into Apatani.",
-    asEnglish: "This was read as English. For Hindi, type in Devanagari letters (हिंदी).",
-    roman: "If this is Hindi, type it in Devanagari letters (हिंदी)."
+    asHindi: "This was read as Hindi and translated into Apatani."
   };
   const noteText = (n) => (typeof n === "string" ? n : t(NOTE[n.id] || n.id, { w: (n.words || []).map((w) => "“" + w + "”").join(", ") }));
   const fmtPct = (x) => Math.round((x || 0) * 100) + "%";
@@ -130,7 +128,7 @@
 
   const EXAMPLES = {
     en: ["How are you?", "I eat rice today.", "I will go to Ziro tomorrow.", "Where do you live?", "The children are playing in the field.", "If it rains, we will stay at home.", "The woman who sells vegetables is my aunt.", "Please give me some water."],
-    hi: ["आप कैसे हैं?", "कल मैं ज़ीरो जाऊँगा।", "तुम कहाँ रहते हो?", "बच्चे खेत में खेल रहे हैं।", "अगर बारिश होगी तो हम घर पर रहेंगे।", "मेरी माँ खाना बना रही है।", "मुझे थोड़ा पानी दो।", "मोबाइल चार्ज कर दो।"],
+    hi: ["आप कैसे हैं?", "mujhe thoda paani chahiye", "कल मैं ज़ीरो जाऊँगा।", "तुम कहाँ रहते हो?", "बच्चे खेत में खेल रहे हैं।", "अगर बारिश होगी तो हम घर पर रहेंगे।", "मेरी माँ खाना बना रही है।", "मुझे थोड़ा पानी दो।", "मोबाइल चार्ज कर दो।"],
     apt: ["No aya swdo lo?", "Qo swlo apiñ dwdu.", "Mò lemba ho dùudo.", "Nwka armyañ nw la?", "Molu apiñ dwnañdo.", "Mòkw oho milo hiñe dùu.", "Ude ho áamì zima."]
   };
 
@@ -141,18 +139,19 @@
     $("lang-select").addEventListener("change", (e) => { prefs = S.savePrefs({ otherLang: e.target.value }); renderLangBar(); if ($("src-input").value.trim() && (srcIsAp() || live())) translate(); });
     if (wantsHindi() && !HL.ready()) HL.load().then(() => { renderPhrasebook(); if (!$("tab-dictionary").hidden) renderDictionary(true); }).catch(() => { /* asked for again on Translate */ });
     const input = $("src-input");
-    $("src-hint").textContent = srcIsAp() ? t("ALDC or everyday spelling") : (lang.direct ? "" : t("Translated to English first, then to Apatani"));
+    $("src-hint").textContent = srcIsAp() ? t("ALDC or everyday spelling") : lang.code === "hi" ? t("Hindi letters or Hinglish") : (lang.direct ? "" : t("Translated to English first, then to Apatani"));
     $("translate-btn").hidden = live();
     input.setAttribute("dir", !srcIsAp() && lang.dir === "rtl" ? "rtl" : "ltr");
-    input.placeholder = srcIsAp() ? t("Type Apatani, e.g. No aya swdo lo?") : (lang.code === "en" ? t("Type English, e.g. I will go to Ziro tomorrow.") : lang.code === "hi" ? t("Type Hindi, e.g. कल मैं ज़ीरो जाऊँगा।") : t("Type {lang}…", { lang: langName(lang) }));
+    input.placeholder = srcIsAp() ? t("Type Apatani, e.g. No aya swdo lo?") : (lang.code === "en" ? t("Type English, e.g. I will go to Ziro tomorrow.") : lang.code === "hi" ? t("Type Hindi, e.g. कल मैं ज़ीरो जाऊँगा। or kal main Ziro jaunga") : t("Type {lang}…", { lang: langName(lang) }));
     const ex = srcIsAp() ? EXAMPLES.apt : (EXAMPLES[lang.code] || (lang.code === "en" ? EXAMPLES.en : []));
     $("example-chips").innerHTML = ex.length ? `<span class="chips-label">${t("Try:")}</span>` + ex.map((x) => `<button type="button" class="chip" data-example="${esc(x)}">${esc(srcIsAp() ? apSpell(x) : x)}</button>`).join("") : "";
     syncInput();
     $("mic-btn").title = srcIsAp() ? t("Speak Apatani (on-device recogniser, suggestions to pick from)") : t("Speak {lang}", { lang: langName(lang) });
   }
-  $("example-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { $("src-input").value = b.dataset.example; syncInput(); translate(); } });
+  $("example-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { readAs = ""; $("src-input").value = b.dataset.example; syncInput(); translate(); } });
   $("swap-btn").addEventListener("click", () => {
-    const carry = last ? (last.toApatani ? last.ap : last.out) : "";
+    const carry = last ? (last.toApatani ? last.say || last.ap : last.out) : "";
+    readAs = "";
     prefs = S.savePrefs({ toApatani: !prefs.toApatani });
     renderLangBar();
     if (carry) { $("src-input").value = carry; syncInput(); translate(); } else clearOutput();
@@ -185,9 +184,55 @@
     clearTimeout(histTimer);
     $("output-area").innerHTML = `<p class="placeholder-msg">${esc(t("Translation"))}</p>`;
     ["gloss-panel", "ai-panel", "out-tools"].forEach((id) => ($(id).hidden = true));
+    renderReading(null);
     $("voice-note").textContent = "";
   }
   let histTimer = 0, liveTimer = 0;
+
+  // ---------- Hindi typed in English letters ----------
+  let readAs = "";   // "hi" or "en" once the user has said which it is; until the box is emptied
+  const picksOf = () => new Map(Object.entries(prefs.readPicks || {}));
+  const readHindi = (text) => HG.read(text, { picks: picksOf() });
+  const wordCount = (text) => (text.match(/[A-Za-z]+/g) || []).length;
+  /** Are these Latin letters Hindi or English? The clear cases first, then the better fit. */
+  function lettersLang(text, typing) {
+    if (readAs) return readAs;
+    const now = prefs.otherLang === "hi" ? "hi" : "en", g = HG.guess(text);
+    if (typing === true && wordCount(text) < 2 && (now === "hi" || text.length < 5)) return now; // one word, still being typed
+    if (g) return g;
+    if (now === "en" || !HL.ready()) return now;
+    return window.ApataniEn2Ap.translate(text).coverage >= 0.75 && HG.fit(readHindi(text)) < 0.7 ? "en" : "hi";
+  }
+  /** Under the text box: how the text was read, each word a button to correct it. */
+  function renderReading(r) {
+    const box = $("read-as"), ask = r && !r.read && r.askHindi;
+    const tips = box.querySelector("details") && box.querySelector("details").open;
+    box.hidden = !(r && (r.read || ask));
+    if (box.hidden) { box.innerHTML = ""; return; }
+    if (ask) { box.innerHTML = `<p class="fine">${esc(t("Is this Hindi in English letters?"))} <button type="button" class="text-btn" data-read="hi">${esc(t("Read it as Hindi"))}</button></p>`; return; }
+    let i = 0;
+    const line = r.read.parts.map((p) => {
+      if (typeof p === "string") return esc(p);
+      const k = i++; if (p.fixed) return `<span class="rw-fixed">${esc(p.hi)}</span>`;
+      return `<button type="button" class="rw${p.sure ? "" : " guess"}" data-rw="${k}" aria-haspopup="dialog" title="${esc(p.typed)}">${esc(p.hi)}</button>`;
+    }).join("");
+    box.innerHTML = `<p class="read-label">${esc(t("Read as Hindi"))}</p><p class="read-line" lang="hi">${line}</p>
+      <p class="fine">${esc(t("Tap a word if it was read wrong."))}${r.read.words.some((w) => !w.sure) ? " " + esc(t("Words with a dotted line are a guess.")) : ""} <button type="button" class="text-btn" data-read="en">${esc(t("This is English"))}</button></p>
+      <details class="read-tips"${tips ? " open" : ""}><summary>${esc(t("Tips for typing Hinglish"))}</summary><ul>
+        <li>${esc(t("Hinglish is Hindi typed in English letters. The app works out the Hindi words, so it can be wrong now and then."))}</li>
+        <li>${esc(t("Write words out in full: “nahi” is safer than “nhi”, and “main” than “m”."))}</li>
+        <li>${esc(t("Some spellings stand for two words: “main” is मैं or में, “kam” is कम or काम. The sentence decides, and you can change it."))}</li>
+        <li>${esc(t("For a name, tap the word and choose the spelling you typed."))}</li>
+        <li>${esc(t("Hindi letters are always read exactly. You can mix both in one sentence."))}</li></ul></details>`;
+  }
+  $("read-as").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-read]"), w = e.target.closest("[data-rw]");
+    if (w && last && last.read) return openReading(w, last.read.words[+w.dataset.rw]);
+    if (!b) return;
+    readAs = b.dataset.read;
+    prefs = S.savePrefs({ toApatani: true, otherLang: readAs }); renderLangBar();
+    translate();
+  });
 
   /** typing: the translation follows a pause in the typing, and is kept in the history once the typing has settled */
   async function translate(typing) {
@@ -197,14 +242,16 @@
     window.ApataniVoice.stop(); window.ApataniSpeech.stopSpeaking(); setSpeaking(false);
     // Hindi typed while the page is set to read Apatani or English: translate it from Hindi
     let turned = false;
-    if (isDeva(text) && !/[a-z]/i.test(text) && (srcIsAp() || prefs.otherLang === "en")) {
+    const latin = /[a-z]/i.test(text);
+    if (isDeva(text) && (!latin || !srcIsAp() && HG.guess(text) !== "en") && (srcIsAp() || prefs.otherLang === "en")) {
       prefs = S.savePrefs({ toApatani: true, otherLang: ["mr", "ne"].includes(prefs.otherLang) ? prefs.otherLang : "hi" });
       turned = prefs.otherLang === "hi"; renderLangBar();
     }
-    // and English typed while it is set to Hindi: once it reads as English, the language follows it
-    if (prefs.toApatani && prefs.otherLang === "hi" && !isDeva(text)) {
-      const r = window.ApataniEn2Ap.translate(text);
-      if (r.coverage >= 0.75 && (typing !== true || r.words.length > 1)) { prefs = S.savePrefs({ otherLang: "en" }); renderLangBar(); }
+    if (srcIsAp() && HG.surely(text)) { prefs = S.savePrefs({ toApatani: true, otherLang: "hi" }); turned = true; renderLangBar(); }
+    // Latin letters can be English or Hinglish, whichever of the two it is set to: the language follows the text
+    if (latin && !isDeva(text) && prefs.toApatani && ["hi", "en"].includes(prefs.otherLang)) {
+      const is = lettersLang(text, typing);
+      if (is !== prefs.otherLang) { prefs = S.savePrefs({ otherLang: is }); turned = is === "hi" && !readAs; renderLangBar(); }
     }
     const lang = otherLang();
     const ai = window.ApataniAI.isEnabled();
@@ -214,24 +261,24 @@
     try {
       if (hindi && !HL.ready()) { setBusy(true, t("Loading the Hindi words…")); await HL.load(); setBusy(true); }
       if (prefs.toApatani) {
-        // Hindi typed in Devanagari goes straight to Apatani; English typed by mistake is read as English
-        const direct = hindi && isDeva(text);
-        if (hindi && !direct) notes.push({ id: "asEnglish" });
+        // Hindi goes straight to Apatani, in its own letters or in English ones
+        const read = hindi && latin ? readHindi(text) : null;
+        const direct = hindi;
         let english = direct ? null : text, pivot = null;
         if (!lang.direct) {
           try { pivot = await window.ApataniPivot.translate(text, lang.code, "en", { onProgress: progressMsg }); english = pivot.text; notes.push(pivot.note); }
           catch (e) { if (!ai) throw e; english = null; notes.push(e.message); }
           setBusy(true);
         }
-        const rule = direct ? window.ApataniHi2Ap.translate(text) : english ? window.ApataniEn2Ap.translate(english) : null;
-        if (lang.code === "en" && rule && rule.coverage < 0.5 && /\b(?:hai|hain|hoon|hun|main|mai|mujhe|mera|meri|mere|aap|tum|kya|kaise|kahan|nahi|nahin|hum|ka|ki|ko|ghar|kal|aaj|karo|raha|rahe|rahi)\b/i.test(text)) notes.push({ id: "roman" });
+        const rule = read ? HG.asTyped(window.ApataniHi2Ap.translate(read.text), read) : direct ? window.ApataniHi2Ap.translate(text) : english ? window.ApataniEn2Ap.translate(english) : null;
         let aiRes = null, aiErr = null;
         if (ai) {
           setBusy(true, t("Asking Claude…"));
           try { aiRes = await window.ApataniAI.translate({ direction: "en2ap", text, sourceLang: direct || !hindi ? lang.code : "en", pivotEnglish: english, draft: rule }); }
           catch (e) { aiErr = e.message; }
         }
-        last = { toApatani: true, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes,
+        last = { toApatani: true, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes, read, say: read && !aiRes ? rule.say : "",
+          askHindi: lang.code === "en" && latin && (readAs === "en" || (rule && rule.coverage < 0.5 && typing !== true)),
           ap: aiRes ? aiRes.translation : (rule ? rule.text : ""), engine: aiRes ? "AI" : "Dictionary engine" };
       } else {
         const rule = hindi ? window.ApataniAp2Hi.translate(text) : window.ApataniAp2En.translate(text);
@@ -248,7 +295,7 @@
           try { pivot = await window.ApataniPivot.translate(english, "en", lang.code, { onProgress: progressMsg }); out = pivot.text; notes.push(pivot.note); }
           catch (e) { notes.push(e.message); out = null; }
         }
-        last = { toApatani: false, src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes, out: out || english, outIsEnglish: !out, ap: text, engine: aiRes ? "AI" : "Dictionary engine" };
+        last = { toApatani: false, askHindi: rule.coverage < 0.75 && HG.guess(text) === "hi", src: text, lang: lang.code, english, pivot, rule, ai: aiRes, aiErr, notes, out: out || english, outIsEnglish: !out, ap: text, engine: aiRes ? "AI" : "Dictionary engine" };
       }
       renderOutput(last);
       const item = { from: prefs.toApatani ? lang.code : "apt", to: prefs.toApatani ? "apt" : lang.code, src: text, out: prefs.toApatani ? last.ap : last.out, pivot: last.english, engine: last.engine };
@@ -268,23 +315,24 @@
   $("src-input").addEventListener("input", () => {
     syncInput();
     clearTimeout(liveTimer);
-    if (!$("src-input").value.trim()) { if (!busy) clearOutput(); return; }
+    if (!$("src-input").value.trim()) { readAs = ""; if (!busy) clearOutput(); return; }
     if (live() || (isDeva($("src-input").value) && prefs.otherLang === "en")) liveTimer = setTimeout(() => translate(true), $("src-input").value.length > 600 ? 700 : 280);
   });
   $("src-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); translate(); } });
-  $("clear-input-btn").addEventListener("click", () => { $("src-input").value = ""; syncInput(); clearOutput(); $("src-input").focus(); });
+  $("clear-input-btn").addEventListener("click", () => { readAs = ""; $("src-input").value = ""; syncInput(); clearOutput(); $("src-input").focus(); });
 
   // Tokenise exactly as the Apatani voice does, so word highlighting lines up.
   // data-gi is the word's place in the word-by-word list: a tap on the sentence opens the same details.
-  function apSentenceHTML(ap, words) {
+  function apSentenceHTML(ap, words, keptWords) {
+    const kept = new Set((keptWords || []).map((w) => w.toLowerCase()));
     const flat = (words || []).flatMap((w, i) => String(w.ap || "").toLowerCase().split(/\s+/).filter(Boolean).map((x) => [x, i]));
     let wi = 0, at = 0;
     return (String(ap).match(/[^\s.,!?;:"“”()]+|[.,!?;:]+|\s+/g) || []).map((t) => {
       if (/^\s+$/.test(t)) return " ";
       if (/^[.,!?;:]+$/.test(t)) return esc(t);
-      const unk = /^⟨.*⟩$/.test(t), hi = isDeva(t), k = flat.findIndex(([x], j) => j >= at && j < at + 4 && x === t.toLowerCase());
+      const unk = /^⟨.*⟩$/.test(t), hi = isDeva(t) || kept.has(t.toLowerCase()), k = flat.findIndex(([x], j) => j >= at && j < at + 4 && x === t.toLowerCase());
       if (k >= 0) at = k + 1;
-      return `<span class="w${unk ? " w-unk" : hi ? " w-hi" : ""}"${hi ? ' lang="hi"' : ""} data-wi="${wi++}"${k >= 0 ? ` data-gi="${flat[k][1]}"` : ""}>${esc(unk || hi ? t : apSpell(t))}</span>`;
+      return `<span class="w${unk ? " w-unk" : hi ? " w-hi" : ""}"${isDeva(t) ? ' lang="hi"' : ""} data-wi="${wi++}"${k >= 0 ? ` data-gi="${flat[k][1]}"` : ""}>${esc(unk || hi ? t : apSpell(t))}</span>`;
     }).join("");
   }
   $("output-area").addEventListener("click", (e) => { const w = e.target.closest("[data-gi]"); if (w && !String(getSelection())) openWord(w, +w.dataset.gi); });
@@ -295,16 +343,16 @@
   }
 
   /** The non-Apatani side of a translation, as saved with it: the text itself, Hindi, or the English in between. */
-  const meaningOf = (r) => (r.toApatani ? r.src : r.english || r.out);
+  const meaningOf = (r) => (r.toApatani ? (r.read ? r.read.text : r.src) : r.english || r.out);
 
   function renderOutput(r) {
     const lang = LANGS.get(r.lang);
     let html = "";
     if (r.toApatani) {
-      html += `<div class="out-main${String(r.ap).length > 90 ? " long" : ""}">${apSentenceHTML(r.ap, r.rule && !r.ai ? r.rule.words : [])}</div>`;
+      html += `<div class="out-main${String(r.ap).length > 90 ? " long" : ""}">${apSentenceHTML(r.ap, r.rule && !r.ai ? r.rule.words : [], r.rule && !r.ai && r.rule.keptWords)}</div>`;
       if (prefs.orthography === "both" && everyday(r.ap) !== r.ap) html += `<div class="out-alt">${esc(everyday(r.ap))}</div>`;
-      const kept = [...new Set((String(r.ap).match(/[\u0900-\u097F]+/g) || []))];
-      if (kept.length) html += `<div class="out-kept">${t("Hindi words kept, because no Apatani word was found: {w}", { w: kept.map((w) => `<b lang="hi">${esc(w)}</b>`).join(", ") })}</div>`;
+      const kept = r.read && !r.ai ? r.rule.keptWords : [...new Set((String(r.ap).match(/[\u0900-\u097F]+/g) || []))];
+      if (kept.length) html += `<div class="out-kept">${t(r.read ? "Words kept as you typed them, because no Apatani word was found: {w}" : "Hindi words kept, because no Apatani word was found: {w}", { w: kept.map((w) => `<b${isDeva(w) ? ' lang="hi"' : ""}>${esc(w)}</b>`).join(", ") })}</div>`;
       if (!(lang && lang.direct) && r.english) html += `<div class="out-pivot"><span>${t("Via English")}</span> ${esc(r.english)}</div>`;
       if (r.rule && !r.ai && r.rule.coverage < 0.995) html += `<div class="out-meta">${t("{pct} of words found in the dictionaries", { pct: fmtPct(r.rule.coverage) })}${approxNote(r.rule)}</div>`;
     } else {
@@ -316,6 +364,7 @@
     const badge = r.ai ? "AI · checked against dictionary" : r.rule && r.rule.sentences && r.rule.sentences.length && r.rule.sentences.every((s) => s.memory) ? "From the dictionaries' examples" : "";
     if (badge) html += `<div class="badge-ok">${esc(t(badge))}</div>`;
     $("output-area").innerHTML = html;
+    renderReading(r);
     $("out-tools").hidden = false;
     $("wav-btn").hidden = !r.toApatani;
     $("share-btn").hidden = !navigator.share;
@@ -366,9 +415,9 @@
     $("gloss-marks").innerHTML = used.map((m) => `<span class="m-${m}"><b>${MARKS[m][0] || "—"}</b> ${esc(t(MARKS[m][1]))}</span>`).join("");
     const notes = [...(r.notes || []), ...((r.rule && r.rule.notes) || [])].filter((n) => n.id !== "kept"); // shown under the translation
     $("notes").innerHTML = notes.map((n) => `<li>${esc(noteText(n))}</li>`).join("");
-    const hindi = r.lang === "hi" && (r.toApatani ? isDeva(r.src) : true);
+    const hindi = r.lang === "hi" && (r.toApatani ? !!r.read || isDeva(r.src) : true);
     $("correct-en-label").textContent = t(hindi ? "Hindi" : "English");
-    $("correct-en").value = r.toApatani ? (r.english || r.src) : (r.english || r.out);
+    $("correct-en").value = r.toApatani ? (r.read ? r.read.text : r.english || r.src) : (r.english || r.out);
     $("correct-ap").value = r.toApatani ? r.ap : r.src;
   }
   $("gloss-chips").addEventListener("click", (e) => { const b = e.target.closest(".iw"); if (b) openWord(b, +b.dataset.i); });
@@ -387,6 +436,42 @@
     if (wordFrom) wordFrom.classList.remove("open");
     if (back && wordFrom && wordFrom.focus) wordFrom.focus();
     wordFrom = null;
+  }
+  function showCard(from) {
+    wordFrom = from; from.classList.add("open");
+    wordCard.hidden = shade.hidden = false;
+    // beside the word on a wide screen; a sheet at the bottom on a phone (css)
+    const r = from.getBoundingClientRect(), W = document.documentElement.clientWidth;
+    const left = Math.max(8, Math.min(scrollX + r.left, scrollX + W - wordCard.offsetWidth - 8));
+    const below = r.bottom + 6 + wordCard.offsetHeight <= innerHeight, above = r.top - 6 - wordCard.offsetHeight >= 60;
+    wordCard.style.setProperty("--x", left + "px");
+    wordCard.style.setProperty("--y", (below || !above ? scrollY + r.bottom + 6 : scrollY + r.top - 6 - wordCard.offsetHeight) + "px");
+    wordCard.focus({ preventScroll: true });
+    wordCard.scrollIntoView({ block: "nearest" });
+  }
+  /** One word of the reading: the other Hindi words this spelling can be, or the spelling itself (a name). */
+  function openReading(from, w) {
+    if (!w) return;
+    closeWord();
+    const opts = [w.hi, ...w.options.filter((o) => o !== w.hi)].slice(0, 6).concat(w.hi === w.typed ? [] : [w.typed]);
+    wordCard.setAttribute("aria-label", w.typed);
+    wordCard.innerHTML = `
+      <div class="wc-head"><p class="wc-ap wc-read">${esc(t("How should “{w}” be read?", { w: w.typed }))}</p>
+        <button type="button" class="icon-btn bare" data-wc="close" aria-label="${esc(t("Close"))}">${ic("close")}</button></div>
+      <div class="wc-opts">${opts.map((o, k) => `<button type="button" class="wc-opt${k ? "" : " current"}" data-k="${k}" aria-pressed="${!k}">
+        <span class="wc-o-ap"${isDeva(o) ? ' lang="hi"' : ""}>${esc(o)}</span><span class="wc-o-en">${o === w.typed ? esc(t("as you typed it, for a name")) : ""}</span></button>`).join("")}</div>
+      <p class="fine">${esc(t("Your choice is remembered on this device."))}</p>`;
+    showCard(from);
+    wordCard.onclick = (e) => {
+      const o = e.target.closest(".wc-opt");
+      if (e.target.closest("[data-wc]") || o && !+o.dataset.k) return closeWord(true);
+      if (!o) return;
+      const all = Object.entries(prefs.readPicks || {}).slice(-300), pick = opts[+o.dataset.k];
+      // a word the app does not know is read the same way everywhere; "main" only after the same word
+      const key = w.sure && pick !== w.typed ? w.key : "* " + w.typed.toLowerCase();
+      prefs = S.savePrefs({ readPicks: Object.assign(Object.fromEntries(all), { [key]: pick }) });
+      closeWord(); translate();
+    };
   }
   function openWord(from, i) {
     const w = glossWords[i];
@@ -417,16 +502,7 @@
       <div class="wc-opts">${choices.map((c, k) => `<button type="button" class="wc-opt${c === cur ? " current" : ""}" data-k="${k}" aria-pressed="${c === cur}">
         <span class="wc-o-ap">${esc(apSpell(c.a))}</span><span class="wc-o-en">${esc(mean(c))}</span></button>`).join("")}</div>
       <p class="fine">${t("Your pick is remembered with the other words in this sentence.")}</p>` : ""}`;
-    wordFrom = from; from.classList.add("open");
-    wordCard.hidden = shade.hidden = false;
-    // beside the word on a wide screen; a sheet at the bottom on a phone (css)
-    const r = from.getBoundingClientRect(), W = document.documentElement.clientWidth;
-    const left = Math.max(8, Math.min(scrollX + r.left, scrollX + W - wordCard.offsetWidth - 8));
-    const below = r.bottom + 6 + wordCard.offsetHeight <= innerHeight, above = r.top - 6 - wordCard.offsetHeight >= 60;
-    wordCard.style.setProperty("--x", left + "px");
-    wordCard.style.setProperty("--y", (below || !above ? scrollY + r.bottom + 6 : scrollY + r.top - 6 - wordCard.offsetHeight) + "px");
-    wordCard.focus({ preventScroll: true });
-    wordCard.scrollIntoView({ block: "nearest" });
+    showCard(from);
     wordCard.onclick = (e) => {
       const act = e.target.closest("[data-wc]"), o = e.target.closest(".wc-opt");
       if (act) {
@@ -448,7 +524,7 @@
     };
   }
   shade.addEventListener("click", () => closeWord());
-  document.addEventListener("click", (e) => { if (!wordCard.hidden && !e.target.closest("#word-card, .iw, [data-gi]") && e.target.isConnected) closeWord(); });
+  document.addEventListener("click", (e) => { if (!wordCard.hidden && !e.target.closest("#word-card, .iw, .rw, [data-gi]") && e.target.isConnected) closeWord(); });
   document.addEventListener("keydown", (e) => {
     if (wordCard.hidden) return;
     if (e.key === "Escape") return closeWord(true);
@@ -500,7 +576,7 @@
     const n = $("voice-note");
     if (!last) { n.textContent = ""; return; }
     if (last.toApatani) {
-      const c = window.ApataniVoice.coverage(last.ap);
+      const c = window.ApataniVoice.coverage(last.say || last.ap);
       n.textContent = t("Native speaker: {r} of {w} words recorded whole", { r: c.recorded, w: c.words }) + (c.joined ? t(", {n} joined from parts", { n: c.joined }) : "") + (c.synthetic ? t(", {n} synthetic", { n: c.synthetic }) : "") + (c.hindi ? t(", {n} in Hindi", { n: c.hindi }) : "");
     } else {
       const lang = LANGS.get(last.outIsEnglish ? "en" : last.lang);
@@ -517,7 +593,7 @@
     setSpeaking(true);
     try {
       if (last.toApatani) {
-        await window.ApataniVoice.speak(last.ap, {
+        await window.ApataniVoice.speak(last.say || last.ap, {
           rate: rate(),
           onWord: (i) => document.querySelectorAll("#output-area .w").forEach((w) => w.classList.toggle("speaking", +w.dataset.wi === i)),
           onEnd: () => setSpeaking(false)
@@ -532,9 +608,9 @@
   $("wav-btn").addEventListener("click", async () => {
     if (!last || !last.toApatani) return;
     try {
-      const blob = await window.ApataniVoice.exportWav(last.ap, { rate: rate() });
+      const blob = await window.ApataniVoice.exportWav(last.say || last.ap, { rate: rate() });
       if (!blob) return;
-      if (isDeva(last.ap)) toast(t("The file has the Apatani words only. The Hindi words are read by this device's Hindi voice, which cannot be saved."), 5000);
+      if (isDeva(last.say || last.ap)) toast(t("The file has the Apatani words only. The Hindi words are read by this device's Hindi voice, which cannot be saved."), 5000);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = everyday(last.ap).replace(/[^\w\s-]/g, "").trim().slice(0, 40).replace(/\s+/g, "_") + ".wav";
@@ -789,7 +865,7 @@
       const h = S.getHistory().find((x) => x.id === ld.dataset.load);
       if (!h) return;
       prefs = S.savePrefs(h.to === "apt" ? { toApatani: true, otherLang: h.from } : { toApatani: false, otherLang: h.to });
-      renderLangBar(); $("src-input").value = h.src; showTab("translator"); syncInput(); translate();
+      readAs = ""; renderLangBar(); $("src-input").value = h.src; showTab("translator"); syncInput(); translate();
     }
   });
   $("tab-storage").addEventListener("change", (e) => { if (e.target.dataset.note) S.updateFavoriteNote(e.target.dataset.note, e.target.value); });

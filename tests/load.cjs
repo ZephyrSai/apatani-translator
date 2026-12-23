@@ -8,7 +8,7 @@ function load(extra) {
   const files = ["js/vendor/compromise.min.js", "js/data/grammar.js", "js/data/lexicon.js", "js/data/dal.js", "js/data/approx.js", "js/data/loans.js", "js/data/extra.js", "js/data/attest.js", "js/data/ap_attest.js",
     "js/data/context.js", "js/data/semclass.js",
     "js/core/lexindex.js", "js/core/context.js", "js/core/numbers.js", "js/core/en2ap.js", "js/core/ap2en.js",
-    "js/data/hi_vocab.js", "js/data/hi_gloss.js", "js/data/hi_examples.js", "js/data/hi_attest.js", "js/core/hindi.js", "js/core/hi2ap.js", "js/core/ap2hi.js"].concat(extra || []);
+    "js/data/hi_vocab.js", "js/data/hi_gloss.js", "js/data/hi_examples.js", "js/data/hi_attest.js", "js/core/hindi.js", "js/core/hi2ap.js", "js/core/ap2hi.js", "js/core/hinglish.js"].concat(extra || []);
   for (const f of files) {
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p)) continue;

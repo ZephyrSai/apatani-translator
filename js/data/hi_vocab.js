@@ -166,5 +166,23 @@ d: `
 पैदल=on foot;सच में=really,truly;बार-बार=again and again,repeatedly;पहले=before,first;शायद=perhaps,maybe;खासकर/ख़ासकर=especially;बेधड़क=boldly;उलटे=;कसकर=tightly;
 ज़ोर से=loudly,hard;चुपचाप=quietly,silently;अचानक=suddenly;धीरे-धीरे/धीरे=slowly;जल्दी=quickly,early;तुरंत/फ़ौरन=immediately,at once;देर से=late;दोबारा/दुबारा/फिर से=again;
 आपस में=each other;मिलकर=together;दूर=far;पास=near;आख़िर में/आखिर में=finally,at last;बार बार=repeatedly;कम से कम=at least;सिर्फ़=only;ज़मीन पर=on the ground
+`,
+// English words that people use when they speak or type Hindi (फ्रेंड, टाइम): understood in Hindi, never given as the Hindi of an Apatani word
+m_en: `
+फ्रेंड/फ्रेंड्स=friend;रोड=road;ब्रिज=bridge;टाइम=time;गिफ़्ट=gift;डोर=door;बेड=bed;बैग=bag;लंच=lunch;डिनर=dinner;ब्रेकफ़ास्ट=breakfast;चिकन=chicken;एग=egg;शूज़=shoe,shoes;गेम=game;फ़ेस्टिवल=festival;अंकल=uncle;मॉर्निंग=morning;
+विलेज=village;राइस=rice;वॉटर=water;म्यूज़िक=music;हस्बैंड=husband;ब्रदर=brother;बेबी=baby;फ्रूट=fruit;एप्पल=apple;टोमैटो=tomato;पोटैटो=potato;अनियन=onion;फ़ार्मर=farmer;फ़ॉरेस्ट=forest;पेपर=paper;गेस्ट=guest;सोप=soap;
+स्टूडेंट=student;रूम=room;बॉक्स=box;फ़ैन=fan;लैंग्वेज=language
+`,
+f_en: `
+शॉप=shop;बुक=book;चेयर=chair;बॉटल=bottle;फ़ैमिली=family;नाइट=night;टी=tea;सैलरी=salary;फ़ीस=fees;शुगर=sugar;वाइफ़=wife;सिस्टर=sister;रिवर=river;न्यूज़=news;किचन=kitchen;विंडो=window;रूफ़=roof;मेडिसिन=medicine
+`,
+a_en: `
+बिज़ी=busy;रेडी=ready;हैप्पी=happy;एंग्री=angry;सैड=sad;बिग=big;स्मॉल=small;न्यू=new;ईज़ी=easy;डिफ़िकल्ट=difficult;इंपॉर्टेंट=important;क्लीन=clean;रेड=red;ब्लैक=black;व्हाइट=white;ब्लू=blue;ग्रीन=green;फ़ुल=full
+`,
+vt_en: `
+हेल्प करना=help;कॉल करना=phone,call;स्टार्ट करना=start;स्टॉप करना=stop;फ़िनिश करना=finish;ट्राई करना=try;क्लीन करना=clean;वॉश करना=wash;ओपन करना=open;क्लोज़ करना=close;रिपेयर करना=repair;वेट करना=wait;लव करना=love;सेंड करना=send;शेयर करना=share;यूज़ करना=use;विज़िट करना=visit
+`,
+vi_en: `
+वर्क करना=work;रेस्ट करना=rest
 `
 };

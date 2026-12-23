@@ -42,7 +42,7 @@
   /** English word -> Hindi word (loans, function words): the everyday list first, then the meanings. */
   function fromEnglish(en, pos) {
     if (LOANHI.has(en) && (!pos || pos === "n")) return Object.assign({ lx: H.find(LOANHI.get(en).hi, "n") }, LOANHI.get(en));
-    if (!EN2HI) { EN2HI = new Map(); H.lexemes().forEach((lx) => { if (lx.hand) (lx.en || []).forEach((e, r) => { const k = lx.pos + "|" + e, o = EN2HI.get(k); if (!o || r < o.r) EN2HI.set(k, { lx, r }); }); }); }
+    if (!EN2HI) { EN2HI = new Map(); H.lexemes().forEach((lx) => { if (lx.hand && !lx.loan) (lx.en || []).forEach((e, r) => { const k = lx.pos + "|" + e, o = EN2HI.get(k); if (!o || r < o.r) EN2HI.set(k, { lx, r }); }); }); }
     for (const p of pos ? [pos] : ["n", "a", "v", "d"]) { const o = EN2HI.get(p + "|" + en); if (o) return { hi: o.lx.hi, tag: o.lx.pos === "n" ? o.lx.g + (o.lx.pl ? "p" : "") : o.lx.pos, lx: o.lx }; }
     for (const p of ["n", "adj", "v", "adv", "o"]) { const m = gl().get(en + "|" + p); if (m) return { hi: m.hi[0], tag: m.tag }; }
     return null;

@@ -1348,7 +1348,9 @@
         const r = K.assemble(order(p.cs), sent); words = r.words; text = r.text;
       }
       if (lead) { words.unshift(lead, W(",", "", "grammar", "punct")); text = K.cap(lead.ap) + ", " + text[0].toLowerCase() + text.slice(1); }
-      return { words: words.map(label), text, memory: false };
+      // an English word nobody has an Apatani word for ("admission") stays as it was typed, like a Hindi one
+      words.forEach((w) => { if (w.src === "unknown" && /^[A-Za-z][A-Za-z'’-]*$/.test(w.en || "") && T.some((x) => x.text.toLowerCase() === w.en.toLowerCase())) { const shown = w.ap; w.ap = w.en; w.src = "hindi"; w.note = ""; text = text.split(shown).join(w.en); } });
+      return { words: words.map(label), text: K.cap(text), memory: false };
     });
   }
 

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261223" />
+  <link rel="stylesheet" href="css/styles.css?v=20261224" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -104,6 +104,7 @@
               <textarea id="src-input" rows="2" aria-label="Text to translate" data-i18n-aria="" autocapitalize="sentences" spellcheck="false"></textarea>
               <button type="button" id="clear-input-btn" class="icon-btn bare" title="Clear" aria-label="Clear" data-i18n-title="" data-i18n-aria="" hidden><svg class="ic" aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
+            <div id="read-as" class="read-as" hidden></div>
             <div id="mic-panel" class="mic-panel" hidden></div>
             <div class="pane-tools">
               <button type="button" id="mic-btn" class="tool-btn" aria-label="Speak instead of typing" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-mic" /></svg><span data-i18n="">Speak</span></button>
@@ -117,11 +118,12 @@
             <div class="out-tools" id="out-tools" hidden>
               <button type="button" id="speak-btn" class="speak-btn"><span class="speak-icon"></span><span id="speak-label">Listen</span></button>
               <button type="button" id="slow-btn" class="tool-btn" aria-pressed="false" data-i18n="">Slow</button>
-              <span class="grow"></span>
+              <span class="out-icons">
               <button type="button" id="copy-btn" class="icon-btn bare" title="Copy" aria-label="Copy" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-copy" /></svg></button>
               <button type="button" id="fav-btn" class="icon-btn bare" title="Save this phrase" aria-label="Save this phrase" aria-pressed="false" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-star" /></svg></button>
               <button type="button" id="share-btn" class="icon-btn bare" title="Share" aria-label="Share" data-i18n-title="" data-i18n-aria="" hidden><svg class="ic" aria-hidden="true"><use href="#i-share" /></svg></button>
               <button type="button" id="wav-btn" class="icon-btn bare" title="Download the Apatani audio as a WAV file" aria-label="Download the Apatani audio as a WAV file" data-i18n-title="" data-i18n-aria=""><svg class="ic" aria-hidden="true"><use href="#i-download" /></svg></button>
+              </span>
             </div>
             <p id="voice-note" class="voice-note"></p>
             <div id="ai-panel" class="ai-panel" hidden></div>
@@ -299,8 +301,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- change v when these files change, so that nobody gets a new page with an old script from the cache -->
-  <script src="js/i18n/hi.js?v=20261223"></script>
-  <script src="js/i18n/ui.js?v=20261223"></script>
+  <script src="js/i18n/hi.js?v=20261224"></script>
+  <script src="js/i18n/ui.js?v=20261224"></script>
   <script src="js/vendor/compromise.min.js"></script>
   <script src="js/data/lexicon.js"></script>
   <script src="js/data/dal.js"></script>
@@ -313,27 +315,28 @@
   <script src="js/data/attest.js"></script>
   <script src="js/data/ap_attest.js"></script>
   <script src="js/data/topics.js"></script>
-  <script src="js/storage.js?v=20261223"></script>
-  <script src="js/orthography.js?v=20261223"></script>
-  <script src="js/core/lexindex.js?v=20261223"></script>
-  <script src="js/core/context.js?v=20261223"></script>
-  <script src="js/core/numbers.js?v=20261223"></script>
-  <script src="js/core/en2ap.js?v=20261223"></script>
-  <script src="js/core/ap2en.js?v=20261223"></script>
-  <script src="js/core/hindi_load.js?v=20261223"></script>
-  <script src="js/core/ai.js?v=20261223"></script>
-  <script src="js/i18n/languages.js?v=20261223"></script>
-  <script src="js/speech/ml.js?v=20261223"></script>
-  <script src="js/core/pivot.js?v=20261223"></script>
-  <script src="js/tts.js?v=20261223"></script>
-  <script src="js/speech/apatani_tts.js?v=20261223"></script>
-  <script src="js/speech/browser_speech.js?v=20261223"></script>
-  <script src="js/speech/apatani_stt.js?v=20261223"></script>
-  <script src="js/app.js?v=20261223"></script>
-  <script src="js/train/prompts.js?v=20261223"></script>
-  <script src="js/train/words.js?v=20261223"></script>
-  <script src="js/train/config.js?v=20261223"></script>
-  <script src="js/train/zip.js?v=20261223"></script>
-  <script src="js/train/train.js?v=20261223"></script>
+  <script src="js/storage.js?v=20261224"></script>
+  <script src="js/orthography.js?v=20261224"></script>
+  <script src="js/core/lexindex.js?v=20261224"></script>
+  <script src="js/core/context.js?v=20261224"></script>
+  <script src="js/core/numbers.js?v=20261224"></script>
+  <script src="js/core/en2ap.js?v=20261224"></script>
+  <script src="js/core/ap2en.js?v=20261224"></script>
+  <script src="js/core/hinglish.js?v=20261224"></script>
+  <script src="js/core/hindi_load.js?v=20261224"></script>
+  <script src="js/core/ai.js?v=20261224"></script>
+  <script src="js/i18n/languages.js?v=20261224"></script>
+  <script src="js/speech/ml.js?v=20261224"></script>
+  <script src="js/core/pivot.js?v=20261224"></script>
+  <script src="js/tts.js?v=20261224"></script>
+  <script src="js/speech/apatani_tts.js?v=20261224"></script>
+  <script src="js/speech/browser_speech.js?v=20261224"></script>
+  <script src="js/speech/apatani_stt.js?v=20261224"></script>
+  <script src="js/app.js?v=20261224"></script>
+  <script src="js/train/prompts.js?v=20261224"></script>
+  <script src="js/train/words.js?v=20261224"></script>
+  <script src="js/train/config.js?v=20261224"></script>
+  <script src="js/train/zip.js?v=20261224"></script>
+  <script src="js/train/train.js?v=20261224"></script>
 </body>
 </html>
